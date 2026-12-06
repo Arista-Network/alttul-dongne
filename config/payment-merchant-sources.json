@@ -1,0 +1,197 @@
+{
+  "files": [
+    {
+      "dataset": "15033669",
+      "kind": "gangwon",
+      "minimum": 1000,
+      "paymentId": "local-dd8313b501c3",
+      "region": "강원특별자치도"
+    },
+    {
+      "dataset": "15134490",
+      "kind": "gimcheon",
+      "minimum": 500,
+      "paymentId": "local-46dd489d9d14",
+      "region": "경상북도",
+      "district": "김천시"
+    },
+    {
+      "dataset": "15088786",
+      "kind": "columns",
+      "paymentId": "local-edf13f2ad09c",
+      "region": "부산광역시",
+      "minimum": 50000,
+      "columns": {
+        "name": "가맹점 명",
+        "address": "주소"
+      },
+      "forms": [
+        "카드형"
+      ]
+    },
+    {
+      "dataset": "15168470",
+      "kind": "columns",
+      "paymentId": "local-483b8f9b7549",
+      "region": "충청남도",
+      "district": "공주시",
+      "minimum": 5000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "주소",
+        "category": "업종명"
+      }
+    },
+    {
+      "dataset": "15059654",
+      "kind": "columns",
+      "paymentId": "anyang",
+      "region": "경기도",
+      "district": "안양시",
+      "minimum": 1000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "주소",
+        "category": "종목"
+      },
+      "forms": [
+        "지류형"
+      ]
+    },
+    {
+      "dataset": "15160718",
+      "kind": "columns",
+      "paymentId": "local-37df9fa92089",
+      "region": "전남광주통합특별시",
+      "district": "해남군",
+      "minimum": 1000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "가맹점기본주소(도로명)",
+        "category": "업종명"
+      }
+    },
+    {
+      "dataset": "15146286",
+      "kind": "columns",
+      "paymentId": "local-f516429f6212",
+      "region": "인천광역시",
+      "minimum": 50000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "소재지도로명주소",
+        "category": "업종명"
+      },
+      "forms": [
+        "카드형"
+      ]
+    },
+    {
+      "dataset": "15157894",
+      "kind": "columns",
+      "paymentId": "local-d7a889b55886",
+      "region": "제주특별자치도",
+      "minimum": 15000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "가맹점 주소",
+        "category": "가맹점 업종"
+      }
+    },
+    {
+      "dataset": "15178402",
+      "kind": "columns",
+      "paymentId": "local-dd2e67cd7b7c",
+      "region": "대전광역시",
+      "minimum": 30000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "주소",
+        "category": "업종명"
+      }
+    },
+    {
+      "dataset": "3080038",
+      "kind": "columns",
+      "paymentId": "local-e57d843a7600",
+      "region": "경상남도",
+      "district": "거제시",
+      "minimum": 1000,
+      "columns": {
+        "name": "가맹점명",
+        "address": "소재지"
+      }
+    },
+    {
+      "dataset": "15153218",
+      "kind": "columns",
+      "paymentId": "local-707dfd356a4f",
+      "region": "경상북도",
+      "district": "의성군",
+      "minimum": 500,
+      "columns": {
+        "name": "가맹점이름",
+        "address": "상세주소",
+        "category": "가맹점유형"
+      }
+    },
+    {
+      "dataset": "15127008",
+      "kind": "columns",
+      "paymentId": "local-a95906b32235",
+      "region": "전남광주통합특별시",
+      "district": "함평군",
+      "minimum": 500,
+      "forms": ["지류형"],
+      "columns": {
+        "name": "가맹점명",
+        "address": "가맹점기본주소(도로명)",
+        "category": "가맹점유형"
+      }
+    }
+  ],
+  "additionalSources": [
+    {
+      "title": "한국조폐공사 통합 가맹점기본정보",
+      "url": "https://www.data.go.kr/data/15119539/openapi.do",
+      "state": "api_access_required",
+      "note": "인증키와 운영대행사·사용처 지역코드에 대응하는 발행 상품권 확인 필요"
+    },
+    {
+      "title": "서울사랑상품권 가맹점 현황",
+      "url": "https://data.seoul.go.kr/dataList/OA-21099/F/1/datasetView.do",
+      "state": "reuse_terms",
+      "note": "공공누리 4유형으로 앱 가공·게시 범위와 자치구별 적용을 확인해야 함"
+    },
+    {
+      "title": "인천 제물포구 동구사랑상품권 가맹점 현황",
+      "url": "https://www.data.go.kr/data/15134807/fileData.do",
+      "state": "product_scope_review",
+      "note": "CSV 확보. 행정구역 개편 이후 상품권 사용 범위와 카탈로그 식별자 확인 필요"
+    },
+    {
+      "title": "광산사랑상품권 가맹점 현황",
+      "url": "https://www.data.go.kr/data/15165560/fileData.do",
+      "state": "product_scope_review",
+      "note": "CSV 확보. 현재 상품권 카탈로그에 대응 항목이 없어 발행 안내 확인 필요"
+    },
+    {
+      "title": "전국지역화폐가맹점표준데이터",
+      "url": "https://www.data.go.kr/data/15100062/standard.do",
+      "state": "api_access_required",
+      "note": "REST API 활용신청·인증키 및 발행상품권 매핑을 확인한 뒤 연결"
+    },
+    {
+      "title": "경기도 지역화폐 가맹점 현황",
+      "url": "https://www.data.go.kr/data/15058640/openapi.do",
+      "state": "api_access_required",
+      "note": "공식 API 인증·호출범위 확인 후 시군별 상품권 연결"
+    },
+    {
+      "title": "강릉페이 결제 매장 검색",
+      "url": "https://search.konacard.co.kr/payable-merchants/gangneung",
+      "state": "official_search",
+      "note": "공식 조회 가능. 정기 일괄 명단 수집은 아직 미연결"
+    }
+  ]
+}

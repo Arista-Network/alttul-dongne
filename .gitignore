@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+.env
+.env.*
+!.env.example
+.cache/
+portal*
+download-meta.json
+source.csv
+*.log
+inspect-*.html
+notice-inspect.html
+reports/

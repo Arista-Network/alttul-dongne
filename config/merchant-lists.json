@@ -1,0 +1,25 @@
+{
+  "lists": [
+    {
+      "id": "uijeongbu-20260921",
+      "kind": "uijeongbu",
+      "referenceDate": "2026-09-21",
+      "benefitIds": [
+        "uijeongbu-extra-2026",
+        "uijeongbu-consumer-2026"
+      ],
+      "url": "https://www.ui4u.go.kr/cmm/fms/FileDown.do?atchFileId=FILE_000000000234582&fileSn=1",
+      "reviewedSha256": "58ffbf47069a482d348128c7185ab84bbb1924bb3b800dee6b7ffc3a580316bd"
+    },
+    {
+      "id": "anyang-20261001",
+      "kind": "anyang",
+      "referenceDate": "2026-10-01",
+      "benefitIds": [
+        "anyang-extra-2026"
+      ],
+      "url": "https://www.anyang.go.kr/main/downloadBbsFile.do?atchmnflNo=844419",
+      "reviewedSha256": "f5cf2238bd3210bf16b8fa42f1ab5f2fa975bd51675ac195ca6a0c1b7ee9a5b0"
+    }
+  ]
+}
