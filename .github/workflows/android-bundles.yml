@@ -1,0 +1,31 @@
+name: Build Android release bundles
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install Android 16 SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build release bundles
+        run: gradle -p android --no-daemon :app:bundleAlttuljidoRelease :app:bundleDongnegongganRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-android-bundles
+          path: android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error

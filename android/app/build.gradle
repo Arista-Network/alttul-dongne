@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'io.github.aristanetwork.dongne'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    flavorDimensions += 'app'
+    productFlavors {
+        alttuljido {
+            dimension 'app'
+            applicationId 'io.github.aristanetwork.alttuljido'
+            resValue 'string', 'app_name', '알뜰지도'
+            resValue 'string', 'start_url', 'https://arista-network.github.io/alttul-dongne/'
+        }
+        dongnegonggan {
+            dimension 'app'
+            applicationId 'io.github.aristanetwork.dongnegonggan'
+            resValue 'string', 'app_name', '동네공간'
+            resValue 'string', 'start_url', 'https://arista-network.github.io/dongne-gonggan/'
+        }
+    }
+}

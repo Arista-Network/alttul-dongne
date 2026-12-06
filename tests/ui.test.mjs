@@ -25,10 +25,7 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
   // Deterministic UI fixture: do not let the date of running tests disable task controls.
   benefitData.sources.forEach(s => { s.lastSuccessAt = new Date().toISOString(); s.state = 'ok'; s.fingerprint = s.reviewedFingerprint; });
   benefitData.benefits.find(b => b.id === 'uijeongbu-extra-2026').endDate = '2099-12-31';
-  // Malformed stored data must not crash the app.
-  window.localStorage.setItem('goodprice:seenChanges', '{}');
   const currencyData = JSON.parse(await readFile(new URL('../dist/data/currencies.json', import.meta.url), 'utf8'));
-  const onnuriFixture = { meta: { state: 'ok', referenceDate: '2026-07-31', lastSuccessAt: new Date().toISOString() }, entries: [['테스트식당', '테스트시장', '경기도', '음식', 1, 0], ['테스트식당', '다른시장', '경기도', '음식', 0, 1]] };
   const requests = [];
   const paymentMatches = {
     meta: { shopsSha256: dataset.meta.sourceSha256 },
@@ -38,7 +35,7 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
       [anyang.id]: { state: 'review' }
     } }
   };
-  globalThis.fetch = async url => { requests.push(url); return ({ ok: true, json: async () => url.includes('shops.json') ? dataset : url.includes('benefits.json') ? benefitData : url.includes('eligibility.json') ? eligibilityData : url.includes('currencies.json') ? currencyData : url.includes('onnuri.json') ? onnuriFixture : url.includes('payment-matches.json') ? paymentMatches : { state: 'ok', lastSuccessAt: new Date().toISOString() } }); };
+  globalThis.fetch = async url => { requests.push(url); return ({ ok: true, json: async () => url.includes('shops.json') ? dataset : url.includes('benefits.json') ? benefitData : url.includes('eligibility.json') ? eligibilityData : url.includes('currencies.json') ? currencyData : url.includes('payment-matches.json') ? paymentMatches : { state: 'ok', lastSuccessAt: new Date().toISOString() } }); };
   globalThis.setInterval = fn => { intervals.push(fn); return 1; };
   const $ = id => window.document.getElementById(id);
   const click = selector => { const element = window.document.querySelector(selector); assert.ok(element, selector); element.click(); return element; };
@@ -89,15 +86,20 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
     dialog.dispatchEvent(new window.MouseEvent('pointerdown', { clientX: 0, clientY: 0 }));
     dialog.dispatchEvent(new window.MouseEvent('click', { clientX: 0, clientY: 0 }));
     assert.equal(dialog.open, false);
-    click('#mark-all-read');
-    assert.equal($('change-total').textContent, '0');
+    assert.equal($('history-title'), null);
+    assert.equal($('payment-directory'), null);
     click('#browse');
     assert.equal($('benefit-section').hidden, true);
     assert.equal($('results').hidden, false);
+    assert.match(document.querySelector(`[data-detail="${uijeongbu.id}"]`).closest('.shop-card').textContent, /지류 온누리 사용 가능/);
+    assert.equal(document.querySelector(`[data-detail="${anyang.id}"]`).closest('.shop-card').querySelector('.shop-payment-badges'), null);
+    click(`[data-detail="${anyang.id}"]`);
+    assert.match($('modal-content').querySelector('.payment-check').textContent, /공식 사용처 확인/);
+    assert.ok($('modal-content').querySelector('a[href="https://www.onnuri.gift/place/place-search"]'));
+    assert.equal($('modal-content').querySelector('.shop-payment-badges'), null);
+    click('#close-modal');
     click(`[data-detail="${uijeongbu.id}"]`);
-    const onnuriOfficial = $('modal-content').querySelector('a[href="https://www.onnuri.gift/place/place-search"]');
-    assert.match(onnuriOfficial.textContent, /온누리 공식 사용처 열기/);
-    assert.match(onnuriOfficial.textContent, /공식 명단 가맹점 일치 · 지류 · 2026-07-31 기준/);
+    assert.equal($('modal-content').querySelector('.shop-payment-badges').textContent, '지류 온누리 사용 가능');
     assert.ok($('modal-content').querySelector('a[href^="https://map.kakao.com/link/search/"]'));
     assert.ok($('modal-content').querySelector('a[href^="https://map.naver.com/p/search/"]'));
     assert.ok($('modal-content').querySelector('a[href^="kakaomap://search?"]'));
@@ -109,29 +111,12 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
     assert.equal($('modal').open, false);
     assert.equal($('benefit-dialog').open, true);
     click('#close-benefit-dialog');
-    assert.ok(!requests.some(url => url.includes('onnuri.json')), 'large merchant snapshot is lazy loaded');
+    assert.ok(!requests.some(url => url.includes('onnuri.json')), 'the separate merchant directory no longer loads');
     const dongbaek = currencyData.entries.find(c => c.name === '동백전');
     click('#open-preferences');
     const dongbaekInput = document.querySelector(`[name="payment"][value="${dongbaek.id}"]`);
     assert.equal(dongbaekInput.closest('label').hidden, true, 'Busan choice is hidden for Gyeonggi interest');
     click('#close-preferences');
-    $('currency-region').value = '부산광역시';
-    $('currency-region').dispatchEvent(new window.Event('change'));
-    $('currency-query').value = '동백전';
-    $('currency-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
-    assert.ok($('currency-results').textContent.includes('동백전'));
-    assert.ok(!$('currency-results').textContent.includes('수원페이'));
-    click('[data-payment-tab="onnuri"]');
-    assert.equal($('onnuri-panel').hidden, false);
-    $('onnuri-query').value = '테스트식당';
-    $('onnuri-region').value = '경기도';
-    $('onnuri-type').value = 'digital';
-    $('onnuri-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal($('onnuri-results').querySelectorAll('article').length, 1);
-    assert.ok($('onnuri-results').textContent.includes('다른시장'));
-    assert.ok($('onnuri-status').textContent.includes('상세주소가 없어'));
-    assert.equal($('onnuri-search-button').disabled, false);
   } finally {
     window.close();
     for (const [key, descriptor] of Object.entries(originals)) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
