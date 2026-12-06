@@ -1,0 +1,59 @@
+name: Daily official data check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 20 * * *' # 매일 05:15 Asia/Seoul, 실행 지연 가능
+permissions:
+  contents: write
+concurrency:
+  group: official-data-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: pip install -r requirements.txt
+      - run: npm ci
+      - name: Validate app and importers
+        run: npm test
+      - name: Fetch and validate official CSV
+        id: sync
+        continue-on-error: true
+        run: python scripts/sync_data.py
+      - name: Monitor official benefit notices
+        id: benefits
+        continue-on-error: true
+        run: python scripts/sync_benefits.py
+      - name: Audit official merchant lists
+        id: eligibility
+        continue-on-error: true
+        run: python scripts/audit_eligibility.py
+      - name: Sync regional currencies and Onnuri merchants
+        id: payments
+        continue-on-error: true
+        run: python scripts/sync_payments.py
+      - name: Match official payment merchants
+        id: matching
+        continue-on-error: true
+        run: python scripts/match_payments.py
+      - name: Commit data or failure status
+        run: |
+          git config user.name "goodprice-data-bot"
+          git config user.email "goodprice-data-bot@users.noreply.github.com"
+          git add dist/data/shops.json dist/data/status.json dist/data/benefits.json dist/data/eligibility.json dist/data/currencies.json dist/data/onnuri.json dist/data/payment-matches.json dist/data/payment-coverage.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update official data check"
+            git push
+          fi
+      - name: Surface failed collection
+        if: steps.sync.outcome == 'failure' || steps.benefits.outcome == 'failure' || steps.eligibility.outcome == 'failure' || steps.payments.outcome == 'failure' || steps.matching.outcome == 'failure'
+        run: exit 1
