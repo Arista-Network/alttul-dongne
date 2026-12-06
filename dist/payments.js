@@ -63,7 +63,7 @@ function paymentLabels(shop) {
 export function paymentBadges(shop) {
   const labels = paymentLabels(shop);
   return labels.length ? '<ul class="shop-payment-badges" aria-label="공식 명단 기준 결제수단">' +
-    labels.map(label => '<li>' + esc(label) + ' 사용 가능</li>').join('') + '</ul>' : '';
+    labels.map(label => '<li>' + esc(label) + '</li>').join('') + '</ul>' : '';
 }
 
 export function shopPaymentHTML(shop) {

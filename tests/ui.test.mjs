@@ -91,7 +91,7 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
     click('#browse');
     assert.equal($('benefit-section').hidden, true);
     assert.equal($('results').hidden, false);
-    assert.match(document.querySelector(`[data-detail="${uijeongbu.id}"]`).closest('.shop-card').textContent, /지류 온누리 사용 가능/);
+    assert.equal(document.querySelector(`[data-detail="${uijeongbu.id}"]`).closest('.shop-card').querySelector('.shop-payment-badges').textContent, '지류 온누리');
     assert.equal(document.querySelector(`[data-detail="${anyang.id}"]`).closest('.shop-card').querySelector('.shop-payment-badges'), null);
     click(`[data-detail="${anyang.id}"]`);
     assert.match($('modal-content').querySelector('.payment-check').textContent, /공식 사용처 확인/);
@@ -99,7 +99,7 @@ test('app integration: filters, favorites, comparison, preferences, concise bene
     assert.equal($('modal-content').querySelector('.shop-payment-badges'), null);
     click('#close-modal');
     click(`[data-detail="${uijeongbu.id}"]`);
-    assert.equal($('modal-content').querySelector('.shop-payment-badges').textContent, '지류 온누리 사용 가능');
+    assert.equal($('modal-content').querySelector('.shop-payment-badges').textContent, '지류 온누리');
     assert.ok($('modal-content').querySelector('a[href^="https://map.kakao.com/link/search/"]'));
     assert.ok($('modal-content').querySelector('a[href^="https://map.naver.com/p/search/"]'));
     assert.ok($('modal-content').querySelector('a[href^="kakaomap://search?"]'));
