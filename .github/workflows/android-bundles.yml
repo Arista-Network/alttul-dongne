@@ -21,7 +21,10 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Install Android 16 SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
       - name: Build release bundles
         run: gradle -p android --no-daemon :app:bundleAlttuljidoRelease :app:bundleDongnegongganRelease
       - uses: actions/upload-artifact@v4
