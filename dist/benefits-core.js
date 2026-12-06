@@ -1,3 +1,5 @@
+import { CHECK_MAX_AGE_MS } from './core.js';
+
 export const PAYMENTS = [
   ['uijeongbu', '의정부사랑카드'], ['anyang', '안양사랑페이'], ['onnuri', '디지털 온누리상품권'],
   ['shinhan', '신한카드'], ['kb', 'KB국민카드'], ['nh', 'NH농협카드'], ['lotte', '롯데카드'],
@@ -17,7 +19,7 @@ export function sourceHealth(source, at = new Date()) {
   if (!source || source.state === 'error') return { key: 'error', label: '원문 확인 실패' };
   if (source.state !== 'ok' || !source.reviewedFingerprint || source.fingerprint !== source.reviewedFingerprint) return { key: 'review', label: '원문 변경·검토 필요' };
   const age = at.getTime() - Date.parse(source.lastSuccessAt);
-  if (!Number.isFinite(age) || age < -300000 || age > 2 * 86400000) return { key: 'stale', label: '갱신 확인 필요' };
+  if (!Number.isFinite(age) || age < -300000 || age > CHECK_MAX_AGE_MS) return { key: 'stale', label: '갱신 확인 필요' };
   return { key: 'ok', label: '원문 대조 완료' };
 }
 export function shopInScope(shop, benefit) {

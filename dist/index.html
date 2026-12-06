@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123c35">
   <meta name="description" content="공식 공개자료로 전국 착한가격업소의 메뉴와 가격을 비교하세요. 지역, 예산, 관심 업소를 한곳에서.">
-  <title>알뜰동네 - 우리동네 착한가격업소 찾기</title>
+  <title>알뜰지도 - 우리동네 착한가격업소 찾기</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -16,7 +16,7 @@
 <body>
   <a class="skip" href="#results">검색 결과로 이동</a>
   <header class="topbar"><div class="top-inner">
-    <a class="brand" href="./" aria-label="알뜰동네 홈"><span class="brand-icon" aria-hidden="true"></span>알뜰동네</a>
+    <a class="brand" href="./" aria-label="알뜰지도 홈"><span class="brand-icon" aria-hidden="true"></span>알뜰지도</a>
     <nav aria-label="주요 메뉴"><button id="browse" class="nav-btn active" type="button">업소 찾기</button><button id="saved" class="nav-btn" type="button" aria-pressed="false">관심 업소 <span id="saved-count">0</span></button><button id="benefits-nav" class="nav-btn" type="button" aria-pressed="false">내 혜택·변경</button></nav>
   </div></header>
   <main>
@@ -72,9 +72,9 @@
       <div class="pagination" id="pagination" hidden><button id="prev" type="button" class="secondary">이전</button><span id="page-info"></span><button id="next" type="button" class="secondary">다음</button></div>
     </section>
   </main>
-  <footer><div><a class="footer-brand" href="./">알뜰동네</a><p>지역을 넓혀, 좋은 가격을 더 가까이.</p></div></footer>
+  <footer><div><a class="footer-brand" href="./">알뜰지도</a><p>지역을 넓혀, 좋은 가격을 더 가까이.</p></div></footer>
   <aside id="compare-bar" class="compare-bar" aria-label="선택한 업소 비교" hidden><div><strong id="compare-count">0곳 선택</strong><span id="compare-names"></span></div><button id="clear-compare" class="text-button" type="button">비우기</button><button id="open-compare" class="primary" type="button">가격 비교</button></aside>
-  <dialog id="modal"><div class="modal-top"><span class="eyebrow">알뜰동네</span><button id="close-modal" class="icon-button" type="button" aria-label="닫기">×</button></div><div id="modal-content"></div></dialog>
+  <dialog id="modal"><div class="modal-top"><span class="eyebrow">알뜰지도</span><button id="close-modal" class="icon-button" type="button" aria-label="닫기">×</button></div><div id="modal-content"></div></dialog>
   <dialog id="preferences-dialog"><div class="modal-top"><span class="eyebrow">관심 조건</span><button id="close-preferences" class="icon-button" type="button" aria-label="관심 설정 닫기">×</button></div><h2>내가 챙길 혜택 설정</h2><p class="modal-intro">선택한 지역 또는 관심 업소의 지역에 관련된 공지를 모읍니다. 결제수단을 선택하면 관련 후보를 더 좁힙니다. 아무것도 선택하지 않으면 제한하지 않습니다.</p><form id="preferences-form"><fieldset><legend>관심 지역 · 여러 곳 선택 가능</legend><div id="preference-regions" class="preference-options"></div></fieldset><fieldset><legend>보유하거나 이용할 결제수단</legend><label class="payment-option-search">결제수단 찾기<input id="payment-option-query" type="search" placeholder="지역화폐·카드 이름 검색" maxlength="100"></label><div id="preference-payments" class="preference-options payment-options-scroll"></div></fieldset><p class="notice">지역을 선택하면 해당 지역화폐를 보여줍니다. 결제수단 선택은 관련 안내를 찾는 조건이며 업소 가맹이나 개인 혜택을 보장하지 않습니다.</p><div class="modal-actions"><button class="primary" type="submit">설정 저장</button><button id="clear-preferences" class="secondary" type="button">선택 비우기</button></div></form></dialog>
   <dialog id="benefit-dialog"><div class="modal-top"><span class="eyebrow">혜택 안내</span><button id="close-benefit-dialog" class="icon-button" type="button" aria-label="혜택 안내 닫기">×</button></div><div id="benefit-dialog-content"></div></dialog>
   <div id="toast" class="toast" role="status" hidden></div>

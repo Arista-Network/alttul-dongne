@@ -1,3 +1,6 @@
+// A scheduled weekly check can be delayed by a day.
+export const CHECK_MAX_AGE_MS = 8 * 86400000;
+
 export const norm = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, ' ').trim();
 export function matchingMenus(shop, query) {
   const q = norm(query);

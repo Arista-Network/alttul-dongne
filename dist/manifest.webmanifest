@@ -1,8 +1,8 @@
 {
   "id": "./",
   "lang": "ko",
-  "name": "알뜰동네 - 우리동네 착한가격업소 찾기",
-  "short_name": "알뜰동네",
+  "name": "알뜰지도 - 우리동네 착한가격업소 찾기",
+  "short_name": "알뜰지도",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

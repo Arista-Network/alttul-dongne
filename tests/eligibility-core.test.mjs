@@ -14,7 +14,7 @@ test('list evidence requires matching data, current checked list and reviewed no
   assert.equal(check(undefined, { ...benefit, termsFingerprint: 'new' }), 'unverified');
   assert.equal(check({ ...audit, meta: { ...audit.meta, shopsSha256: 'other' } }), 'unverified');
   assert.equal(check({ ...audit, sources: [{ ...audit.sources[0], state: 'error' }] }), 'unverified');
-  assert.equal(check({ ...audit, sources: [{ ...audit.sources[0], checkedAt: '2026-12-01T00:00:00Z' }] }), 'unverified');
+  assert.equal(check({ ...audit, sources: [{ ...audit.sources[0], checkedAt: '2026-11-25T00:00:00Z' }] }), 'unverified');
   assert.equal(check(undefined, undefined, { ...notice, fingerprint: 'changed' }), 'unverified');
   assert.equal(check({ ...audit, relations: {} }), 'unverified');
   assert.equal(check({ ...audit, relations: { b: { s: { state: 'excluded', listId: 'list' } } } }), 'excluded');

@@ -29,7 +29,8 @@ test('unknown and stale source cannot be called reviewed', () => {
   assert.equal(sourceHealth(source, at).key, 'ok');
   assert.equal(sourceHealth({ ...source, fingerprint: 'b' }, at).key, 'review');
   assert.equal(sourceHealth({ ...source, state: 'error' }, at).key, 'error');
-  assert.equal(sourceHealth({ ...source, lastSuccessAt: '2026-11-30T00:00:00Z' }, at).key, 'stale');
+  assert.equal(sourceHealth({ ...source, lastSuccessAt: '2026-11-30T00:00:00Z' }, at).key, 'ok');
+  assert.equal(sourceHealth({ ...source, lastSuccessAt: '2026-11-26T00:00:00Z' }, at).key, 'stale');
 });
 test('ended offers excluded from current view and included in history view', () => {
   const data = { benefits: [b] }, prefs = { regions: [], payments: [] };

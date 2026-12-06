@@ -25,7 +25,8 @@ test('Onnuri search preserves same-name candidates and payment types without ass
 test('daily source health cannot turn an old snapshot into real-time membership', () => {
   const at = new Date('2026-12-05T00:00:00Z');
   assert.equal(paymentDataFresh({ state: 'ok', lastSuccessAt: at.toISOString() }, at), true);
-  assert.equal(paymentDataFresh({ state: 'ok', lastSuccessAt: '2026-12-01' }, at), false);
+  assert.equal(paymentDataFresh({ state: 'ok', lastSuccessAt: '2026-12-01' }, at), true);
+  assert.equal(paymentDataFresh({ state: 'ok', lastSuccessAt: '2026-11-25' }, at), false);
   assert.equal(paymentDataFresh({ state: 'error', lastSuccessAt: at.toISOString() }, at), false);
   assert.equal(paymentDataFresh({ state: 'ok', lastSuccessAt: 'invalid' }, at), false);
 });

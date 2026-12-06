@@ -1,3 +1,5 @@
+import { CHECK_MAX_AGE_MS } from './core.js';
+
 export const ONNURI_LINKS = {
   guide: 'https://www.onnuri.gift/voucher',
   stores: 'https://www.onnuri.gift/place/place-search',
@@ -23,5 +25,5 @@ export function paymentChoices(base, currencies) {
 }
 export function paymentDataFresh(meta, at = new Date()) {
   const age = at.getTime() - Date.parse(meta?.lastSuccessAt);
-  return meta?.state === 'ok' && Number.isFinite(age) && age >= -300000 && age <= 2 * 86400000;
+  return meta?.state === 'ok' && Number.isFinite(age) && age >= -300000 && age <= CHECK_MAX_AGE_MS;
 }

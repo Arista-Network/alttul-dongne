@@ -1,8 +1,8 @@
-name: Daily official data check
+name: Weekly official data check
 on:
   workflow_dispatch:
   schedule:
-    - cron: '15 20 * * *' # 매일 05:15 Asia/Seoul, 실행 지연 가능
+    - cron: '15 20 * * 0' # 월요일 05:15 Asia/Seoul, 실행 지연 가능
 permissions:
   contents: write
 concurrency:

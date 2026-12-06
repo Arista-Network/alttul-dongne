@@ -1,3 +1,4 @@
+import { CHECK_MAX_AGE_MS } from './core.js';
 import { sourceHealth, shopInScope } from './benefits-core.js';
 
 // Inclusion in a dated official list is evidence, not a payment guarantee.
@@ -8,6 +9,6 @@ export function membership(shop, benefit, audit, shopMeta, noticeSource, at = ne
   const relation = audit.relations?.[benefit.id]?.[shop.id];
   const list = audit.sources?.find(s => s.id === relation?.listId && s.benefitIds?.includes(benefit.id));
   const age = at.getTime() - Date.parse(list?.checkedAt);
-  if (!list || list.state !== 'ok' || !Number.isFinite(age) || age < -300000 || age > 2 * 86400000) return 'unverified';
+  if (!list || list.state !== 'ok' || !Number.isFinite(age) || age < -300000 || age > CHECK_MAX_AGE_MS) return 'unverified';
   return ['listed', 'excluded'].includes(relation?.state) ? relation.state : 'unverified';
 }

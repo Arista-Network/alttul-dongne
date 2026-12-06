@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: [Daily official data check]
+    workflows: [Weekly official data check]
     types: [completed]
     branches: [main]
 

@@ -1,4 +1,4 @@
-import { filterShops, matchingMenus, relevantPrice } from './core.js';
+import { CHECK_MAX_AGE_MS, filterShops, matchingMenus, relevantPrice } from './core.js';
 import { shopBenefitsHTML } from './benefits.js';
 import { loadShopPaymentMatches } from './payments.js';
 import { mapLinks } from './links.js';
@@ -128,8 +128,8 @@ async function load() {
     const ids = new Set(shops.map(s => s.id));
     state.favorites = new Set([...state.favorites].filter(id => ids.has(id)));
     state.comparison = new Set([...state.comparison].filter(id => ids.has(id)).slice(0, 3));
-    const age = status?.lastSuccessAt ? (Date.now() - Date.parse(status.lastSuccessAt)) / 86400000 : Infinity;
-    if (status?.state === 'error' || age > 2) { $('health').hidden = false; $('health').textContent = '일부 정보의 업데이트가 늦어지고 있습니다. 방문 전 확인해 주세요.'; }
+    const age = status?.lastSuccessAt ? Date.now() - Date.parse(status.lastSuccessAt) : Infinity;
+    if (status?.state === 'error' || age > CHECK_MAX_AGE_MS) { $('health').hidden = false; $('health').textContent = '일부 정보의 업데이트가 늦어지고 있습니다. 방문 전 확인해 주세요.'; }
     const categories = [...new Set(shops.map(s => s.category))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('category').innerHTML += categories.map(c => `<option>${escape(c)}</option>`).join('');
     loaded = true; window.dispatchEvent(new CustomEvent('goodprice:shops', { detail: { shops, meta, favorites: state.favorites } })); renderRegions(); render();
