@@ -18,8 +18,8 @@
   --k-fill-strong: #ededed;
   --k-primary: #191919;
   --k-on-primary: #ffffff;
-  --k-brand-green: #02b272;
-  --k-brand-coral: #fe5515;
+  --k-brand-green: #00b578;
+  --k-brand-coral: #f9580b;
   --ink: var(--k-ink);
   --muted: var(--k-muted);
   --line: var(--k-line);
@@ -447,9 +447,8 @@ article,
 .mobile-nav button span svg { width: 22px; height: 22px; stroke-width: 1.6; }
 .mobile-nav button[aria-current="page"] span svg { stroke-width: 2; }
 
-/* ── 인트로 (시그니처 컬러 복원) ──────────────────────────────── */
-:root { --k-symbol-tile: #191919; }
-html[data-night="1"] { --k-symbol-tile: #f2f2f2; }
+/* ── 인트로 (시그니처 컬러 복원) ────────────────────────────────
+   1.1.15 — 검은 타일 배경을 없애고, 앱 아이콘(icon.svg)과 같은 벡터 로고를 인라인 SVG로 그린다. */
 #intro {
   position: fixed;
   inset: 0;
@@ -464,54 +463,19 @@ html.booting #intro { display: grid; }
 #intro.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
 .intro-mark { display: grid; justify-items: center; gap: 15px; }
 .intro-symbol {
-  position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 26px;
-  background: var(--k-symbol-tile);
+  width: 88px;
+  height: 88px;
   animation: intro-pop .5s cubic-bezier(.22, 1.35, .36, 1) both;
 }
-/* 초록 아치 — 런처 아이콘(1안) #02b272 */
-.intro-arch {
-  position: absolute;
-  left: 19px;
-  top: 24px;
-  width: 38px;
-  height: 35px;
-  border-radius: 10px 10px 3px 3px;
-  background: var(--k-brand-green);
-}
-.intro-arch::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  bottom: -9px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--k-symbol-tile);
-}
-/* 깃대는 깃발과 따로 서 있어야 해서 심볼 앞에 그린다 */
-.intro-symbol::before {
-  content: "";
-  position: absolute;
-  right: 32px;
-  top: 13px;
-  width: 2.5px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--k-brand-coral);
-}
-/* 코랄 깃발 — 런처 아이콘(1안) #fe5515 */
-.intro-flag {
-  position: absolute;
-  right: 17px;
-  top: 13px;
-  width: 16px;
-  height: 11px;
-  border-radius: 1px 7px 7px 1px;
-  background: var(--k-brand-coral);
-  transform-origin: left center;
+.intro-logo { display: block; width: 100%; height: 100%; }
+/* 초록 아치 — 런처 아이콘(icon.svg) #00b578 */
+.intro-logo .intro-arch { fill: var(--k-brand-green); }
+/* 코랄 깃대·깃발 — 런처 아이콘(icon.svg) #f9580b */
+.intro-logo .intro-flagpole, .intro-logo .intro-flag { fill: var(--k-brand-coral); }
+/* 깃발만 깃대(306, 112)를 축으로 펄럭이며 나타난다 */
+.intro-logo .intro-flag {
+  transform-box: view-box;
+  transform-origin: 306px 112px;
   animation: intro-flag .62s cubic-bezier(.3, 1.5, .5, 1) .2s both;
 }
 .intro-name { display: flex; align-items: baseline; gap: 2px; }
@@ -543,7 +507,7 @@ html.booting #intro { display: grid; }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intro-symbol, .intro-flag, .intro-name b, .intro-name i { animation: none; }
+  .intro-symbol, .intro-logo .intro-flag, .intro-name b, .intro-name i { animation: none; }
 }
 
 /* ── 바텀 시트 (지역·검색·관심·메뉴) ─────────────────────────── */
