@@ -644,3 +644,63 @@ body[data-hub="true"] .filters .search input { font-size: .9rem !important; colo
 html[data-night="1"] body[data-hub="true"] .filters :is(.options, .select-row) > label,
 html[data-night="1"] body[data-hub="true"] .filter-fields > label,
 html[data-night="1"] body[data-hub="true"] .filters .search { color: #9c9c9c !important; }
+
+/* ══ 1.1.15 — 라이트 모드 공공 블루 포인트 + 임베드 화면 여백 정리 ═════════════
+   다크(html[data-night="1"])는 기존 무채색 규칙을 그대로 유지한다(아래 규칙은 모두 라이트 전용). */
+html:not([data-night="1"]) body[data-hub="true"] {
+  --accent: #1d4ed8;
+  --accent-2: #3b82f6;
+  --accent-ink: #1e40af;
+  --accent-tint: #eff6ff;
+  --accent-tint-border: #bfdbfe;
+}
+html:not([data-night="1"]) body[data-hub="true"] .nav-btn.active {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+html:not([data-night="1"]) body[data-hub="true"] .schedule-filter button[aria-pressed="true"] {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+html:not([data-night="1"]) body[data-hub="true"] :is(.primary, button.primary, .energy-filters button[type=submit]) {
+  border-color: var(--accent) !important;
+  background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 100%) !important;
+  color: #ffffff !important;
+}
+html:not([data-night="1"]) body[data-hub="true"] .official {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+html:not([data-night="1"]) body[data-hub="true"] :is(.detail-button, .card-actions button.detail-button, .card-links button.detail-button) {
+  border-color: var(--accent) !important;
+  background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 8px rgba(29, 78, 216, .24);
+}
+html:not([data-night="1"]) body[data-hub="true"] :is(.choice-options button[aria-pressed="true"], .choice-menu .choice-options button[aria-pressed="true"]) {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+html:not([data-night="1"]) body[data-hub="true"] input[type="checkbox"] { accent-color: var(--accent); }
+html:not([data-night="1"]) body[data-hub="true"] select:focus,
+html:not([data-night="1"]) body[data-hub="true"] select:focus-visible { background-color: var(--accent-tint); border-color: var(--accent-tint-border); }
+html:not([data-night="1"]) body[data-hub="true"] .nav-btn:focus-visible,
+html:not([data-night="1"]) body[data-hub="true"] :is(.detail-link, .card button, .more, .secondary, .quiet):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+/* 임베드 화면 정리 — 긴 안내 문구·겹치는 캡션을 줄여 카드가 먼저 보이게 */
+body[data-hub="true"] :is(.filter-note, .region-caption) { display: none !important; }
+body[data-hub="true"] .results-head .section-caption { display: none; }
+body[data-hub="true"] .top-inner { padding-bottom: 6px !important; }
+body[data-hub="true"] .filters { padding-bottom: 6px !important; }
+body[data-hub="true"] .results-heading { margin: 8px 0 2px; }
+body[data-hub="true"] .results-head { margin-top: 8px; margin-bottom: 2px; }
+body[data-hub="true"] #results-title { font-size: 1.06rem; }
+body[data-hub="true"] .data-note { margin: 4px 0 6px; font-size: .74rem; }
+body[data-hub="true"] :is(.schedule-filter, .filter-actions, .dates) { margin-top: 7px; }
+body[data-hub="true"] :is(.card, .shop-card) { padding: 12px 0 !important; }

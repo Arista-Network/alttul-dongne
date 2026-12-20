@@ -94,6 +94,26 @@ function gpsIcon(parent) {
   parent?.append(svg);
   return svg;
 }
+// 1.1.15 — 내 조건 칩(⚙) 아이콘.
+function gearIcon(parent) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const [tag, attrs] of [
+    ['path', { d: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3' }],
+    ['circle', { cx: '15', cy: '7', r: '2' }],
+    ['circle', { cx: '9', cy: '12', r: '2' }],
+    ['circle', { cx: '15', cy: '17', r: '2' }],
+  ]) {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    svg.append(node);
+  }
+  parent?.append(svg);
+  return svg;
+}
 // 1.1.10 — '카카오맵 ↗'처럼 글자 화살표를 붙이던 자리를 인라인 SVG(arrow-up-right)로 바꾼다.
 function externalIcon(parent) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -1510,8 +1530,17 @@ async function businessOpenings(panel) {
 }
 
 /* ══ 1.1.14 — 지원사업: 정부24 공공서비스(혜택) + 상황·내 조건·마감 ═════════ */
-const SUPPORT_MODES = ['gov24', 'education', 'business', 'culture', 'sports', 'childcare', 'energy', 'manual'];
-const SUPPORT_PERSONAL_MODES = [['gov24', '정부24 혜택'], ['education', '내일배움카드'], ['culture', '문화누리카드'], ['sports', '스포츠 강좌이용권'], ['childcare', '아이돌봄|서비스'], ['energy', '에너지바우처'], ['manual', '매뉴얼']];
+const SUPPORT_MODES = ['gov24', 'education', 'training', 'business', 'culture', 'sports', 'childcare', 'energy', 'manual'];
+const SUPPORT_PERSONAL_MODES = [
+  ['gov24', '정부24 혜택'],
+  ['education', '내일배움카드'],
+  ['culture', '문화누리카드'],
+  ['sports', '스포츠 강좌이용권'],
+  ['childcare', '아이돌봄 서비스'],
+  ['energy', '에너지바우처'],
+  ['training', '국비교육'],
+  ['manual', '매뉴얼'],
+];
 const SUPPORT_BUSINESS_MODES = [['business', '사업자 공고'], ['manual', '매뉴얼']];
 const SUPPORT_CONDITIONS_KEY = 'gonggongmoa:support-conditions';
 const SUPPORT_AGE_BANDS = [['10', '10대', 10, 19], ['20', '20대', 20, 29], ['30', '30대', 30, 39], ['40', '40대', 40, 49], ['50', '50대', 50, 59], ['60', '60대', 60, 69], ['70', '70대 이상', 70, 120]];
@@ -2009,7 +2038,7 @@ function gov24Programs(rows, openMode) {
   const section = element('section', '');
   section.className = 'gov24-programs';
   element('h3', '공공모아가 정리한 대표 지원사업', section);
-  const modeByKey = { training: 'education', culture: 'culture', sports: 'sports', childcare: 'childcare', energy: 'energy' };
+  const modeByKey = { training: 'training', culture: 'culture', sports: 'sports', childcare: 'childcare', energy: 'energy' };
   for (const row of rows) {
     if (!row?.use?.key || !modeByKey[row.use.key]) continue;
     const card = element('article', '', section);
@@ -2079,7 +2108,8 @@ function gov24Card(b) {
   title.onclick = () => openGov24Detail(b);
   element('p', gov24OrgLine(b), card).className = 'gov24-org';
   element('p', b.summary || b.target || '정부24 원문에서 내용을 확인하세요.', card).className = 'gov24-summary';
-  element('p', '신청 기한 · ' + gov24DeadlineText(b), card).className = 'gov24-deadline';
+  // 1.1.15 — '상시 신청' 배지가 이미 기한을 말해 주므로 같은 문장을 또 쓰지 않는다(D-day 때만 기한 줄을 남긴다).
+  if (badge.tone !== 'always') element('p', '신청 기한 · ' + gov24DeadlineText(b), card).className = 'gov24-deadline';
   const actions = element('div', '', card);
   actions.className = 'card-actions gov24-actions';
   const detail = element('button', '상세보기', actions);
@@ -2090,30 +2120,95 @@ function gov24Card(b) {
   link(actions, '정부24 원문 ↗', b.url);
   return card;
 }
-async function gov24Benefits(panel, openMode) {
+async function gov24Benefits(panel, openMode, bar) {
   const state = { situation: '', sort: 'default', query: providerQuery || '', limit: 16 };
   const wrap = element('div', '', panel);
   wrap.className = 'gov24';
-  const condBar = element('div', '', wrap);
-  condBar.className = 'gov24-condbar';
-  const myButton = element('button', '', condBar);
+
+  // 2줄: ⚙ 내 조건 칩 + 상황 칩 가로 스크롤 (support()가 만든 자리에 붙인다)
+  const myButton = element('button', '', bar.condSlot);
   myButton.type = 'button';
-  myButton.className = 'gov24-mybtn';
+  myButton.className = 'support-cond-btn';
   myButton.setAttribute('aria-haspopup', 'dialog');
-  element('strong', '내 조건', myButton);
-  const mySummary = element('span', '', myButton);
-  mySummary.className = 'my-summary';
-  const myGo = element('span', '설정', myButton);
-  myGo.className = 'my-go';
+  const gear = element('span', '', myButton);
+  gear.className = 'cond-ico';
+  gear.setAttribute('aria-hidden', 'true');
+  gearIcon(gear);
+  element('span', '내 조건', myButton).className = 'cond-label';
+  const condDot = element('span', '', myButton);
+  condDot.className = 'cond-dot';
+  condDot.setAttribute('aria-hidden', 'true');
   function refreshMyButton() {
-    mySummary.textContent = supportConditionSummary();
-    myGo.textContent = hasMyConditions() ? '변경' : '설정';
+    const on = hasMyConditions();
+    myButton.classList.toggle('is-set', on);
+    myButton.title = supportConditionSummary();
+    myButton.setAttribute('aria-label', '내 조건 · ' + myButton.title);
   }
+  myButton.onclick = () => openSupportConditionsSheet(() => { refreshMyButton(); reloadGov24(); });
+  refreshMyButton();
+
+  const chips = bar.chipsSlot;
+  const orderedSituations = [
+    ...SUPPORT_SITUATIONS.slice(0, 2),
+    ['urgent', '마감 임박', SUPPORT_URGENT_FILTER],
+    ...SUPPORT_SITUATIONS.slice(2),
+  ];
+  for (const [key, label] of orderedSituations) {
+    const chip = element('button', label, chips);
+    chip.type = 'button';
+    chip.dataset.situation = key;
+    chip.setAttribute('aria-pressed', 'false');
+    chip.onclick = () => {
+      if (state.situation === key) state.situation = '';
+      else {
+        state.situation = key;
+        if (key === 'urgent' && state.sort === 'default') { state.sort = 'deadline'; updateSortButton(); }
+      }
+      state.limit = 16;
+      syncChips();
+      renderList();
+    };
+  }
+  function syncChips() {
+    for (const chip of chips.children) chip.setAttribute('aria-pressed', String(chip.dataset.situation === state.situation));
+  }
+
+  // 1줄: 정렬 필 — '정렬' 버튼을 누르면 조회·기본순 / 마감 임박순 / 최신순을 고른다.
+  const sortButton = element('button', '', bar.sortSlot);
+  sortButton.type = 'button';
+  sortButton.className = 'support-pill support-sort';
+  sortButton.setAttribute('aria-haspopup', 'dialog');
+  element('span', '정렬', sortButton).className = 'support-pill-label';
+  const sortCaret = element('span', '', sortButton);
+  sortCaret.className = 'support-pill-caret';
+  sortCaret.setAttribute('aria-hidden', 'true');
+  function sortName(value) {
+    return (SUPPORT_SORTS.find(([key]) => key === value) || SUPPORT_SORTS[0])[1];
+  }
+  function updateSortButton() {
+    sortButton.classList.toggle('is-set', state.sort !== 'default');
+    sortButton.title = '정렬: ' + sortName(state.sort);
+    sortButton.setAttribute('aria-label', '정렬: ' + sortName(state.sort));
+  }
+  updateSortButton();
+  sortButton.onclick = () => {
+    openSheet({
+      title: '정렬',
+      build: body => {
+        for (const [value, label] of SUPPORT_SORTS) {
+          const row = sheetRow(body, { label });
+          row.setAttribute('aria-pressed', String(value === state.sort));
+          row.onclick = () => { state.sort = value; state.limit = 16; updateSortButton(); closeSheet(); renderList(); };
+        }
+      },
+    });
+  };
+
+  let rows = [];
+  let meta = null;
   function applyFooter() {
     notice.textContent = [meta?.notice, meta?.source ? '출처: ' + meta.source + ' (공공데이터포털 · 정부24)' : ''].filter(Boolean).join(' ');
   }
-  let rows = [];
-  let meta = null;
   async function reloadGov24() {
     try {
       const data = await loadGov24();
@@ -2127,55 +2222,16 @@ async function gov24Benefits(panel, openMode) {
       if (panel.isConnected) renderList();
     }
   }
-  myButton.onclick = () => openSupportConditionsSheet(() => { refreshMyButton(); reloadGov24(); });
-  refreshMyButton();
 
-  const situationBox = element('div', '', wrap);
-  situationBox.className = 'gov24-situations';
-  element('p', '이런 상황이신가요?', situationBox);
-  const chips = element('div', '', situationBox);
-  chips.className = 'support-chips';
-  chips.setAttribute('role', 'group');
-  chips.setAttribute('aria-label', '상황별 빠른 조건');
-  for (const [key, label] of [...SUPPORT_SITUATIONS.filter(([key]) => key !== 'urgent'), ['urgent', '마감 임박']]) {
-    const chip = element('button', label, chips);
-    chip.type = 'button';
-    chip.dataset.situation = key;
-    if (key === 'urgent') chip.className = 'urgent-chip';
-    chip.setAttribute('aria-pressed', 'false');
-    chip.onclick = () => {
-      if (state.situation === key) state.situation = '';
-      else {
-        state.situation = key;
-        if (key === 'urgent' && state.sort === 'default') { state.sort = 'deadline'; sortSelect.value = 'deadline'; }
-      }
-      state.limit = 16;
-      syncChips();
-      renderList();
-    };
-  }
-  function syncChips() {
-    for (const chip of chips.children) chip.setAttribute('aria-pressed', String(chip.dataset.situation === state.situation));
-  }
-
-  const controls = element('div', '', wrap);
-  controls.className = 'controls gov24-controls';
-  const search = element('input', '', controls);
-  search.type = 'search';
-  search.value = state.query;
-  search.placeholder = '혜택 이름·기관·분야 검색';
-  search.setAttribute('aria-label', search.placeholder);
-  search.maxLength = 60;
-  const sortSelect = element('select', '', controls);
-  sortSelect.setAttribute('aria-label', '정렬');
-  for (const [value, label] of SUPPORT_SORTS) sortSelect.add(new Option(label, value));
-  sortSelect.value = state.sort;
-  search.oninput = () => { state.query = search.value.trim(); state.limit = 16; renderList(); };
-  sortSelect.onchange = () => { state.sort = sortSelect.value; state.limit = 16; renderList(); };
-
-  const status = element('p', '', wrap);
+  // 목록 위 한 줄 요약: 왼쪽 결과 수 · 오른쪽 기준일
+  const metaRow = element('div', '', wrap);
+  metaRow.className = 'gov24-meta-row';
+  const status = element('p', '', metaRow);
   status.className = 'gov24-status';
   status.setAttribute('role', 'status');
+  const queryChip = element('div', '', wrap);
+  queryChip.className = 'gov24-query-chip';
+  queryChip.hidden = true;
   const list = element('div', '', wrap);
   list.className = 'gov24-list';
   const more = element('button', '혜택 더 보기', wrap);
@@ -2195,14 +2251,25 @@ async function gov24Benefits(panel, openMode) {
     let filtered = rows.filter(b => supportMatchesMyConditions(b) && (!state.situation || supportSituationMatches(state.situation, b)));
     if (keyword) filtered = filtered.filter(b => searchHay(b).includes(keyword));
     filtered = sortGov24(filtered, state.sort);
-    const scopeNote = !region.value && meta.regions && Object.keys(meta.regions).length ? ' · 지역을 고르면 내 지역 혜택도 함께 볼 수 있어요' : '';
     status.replaceChildren();
     if (filtered.length) {
-      status.append((meta.sample ? '샘플 데이터 · ' : '') + '조건에 맞는 정부24 혜택 ' + filtered.length.toLocaleString('ko-KR') + '건 · 불러온 ' + rows.length.toLocaleString('ko-KR') + '건 중');
-      if (meta.checkedDate) element('span', ' · ' + meta.checkedDate + ' 기준', status).className = 'gov24-status-date';
-      if (scopeNote) status.append(scopeNote);
+      const main = element('span', '', status);
+      main.className = 'gov24-status-main';
+      main.append((meta.sample ? '샘플 데이터 · ' : '') + '조건에 맞는 정부24 혜택 ');
+      element('b', filtered.length.toLocaleString('ko-KR') + '건', main);
+      if (meta.checkedDate) element('span', meta.checkedDate + ' 기준', status).className = 'gov24-status-date';
     } else {
       status.textContent = '조건에 맞는 정부24 혜택이 없습니다.';
+    }
+    queryChip.replaceChildren();
+    queryChip.hidden = !state.query;
+    if (state.query) {
+      element('span', '검색 “' + state.query + '”', queryChip);
+      const clearQuery = element('button', '✕', queryChip);
+      clearQuery.type = 'button';
+      clearQuery.className = 'query-clear';
+      clearQuery.setAttribute('aria-label', '검색어 지우기');
+      clearQuery.onclick = () => { state.query = ''; state.limit = 16; renderList(); };
     }
     list.replaceChildren();
     for (const b of filtered.slice(0, state.limit)) list.append(gov24Card(b));
@@ -2215,15 +2282,15 @@ async function gov24Benefits(panel, openMode) {
       const clear = element('button', '상황·검색 초기화', empty);
       clear.type = 'button';
       clear.className = 'secondary';
-      clear.onclick = () => { state.situation = ''; state.query = ''; state.limit = 16; search.value = ''; syncChips(); renderList(); };
+      clear.onclick = () => { state.situation = ''; state.query = ''; state.limit = 16; syncChips(); renderList(); };
     }
   }
 
   gov24FilterHook = change => {
     if (!panel.isConnected) return;
     if (typeof change.situation === 'string') state.situation = change.situation;
-    if (typeof change.query === 'string') { state.query = change.query; search.value = change.query; }
-    if (typeof change.sort === 'string') { state.sort = change.sort; sortSelect.value = change.sort; }
+    if (typeof change.query === 'string') state.query = change.query;
+    if (typeof change.sort === 'string') { state.sort = change.sort; updateSortButton(); }
     state.limit = 16;
     syncChips();
     renderList();
@@ -2257,9 +2324,28 @@ async function gov24Benefits(panel, openMode) {
     showPrograms();
   }
 }
+function openSupportSourceSheet(options, current, onPick) {
+  openSheet({
+    title: '출처 선택',
+    build: body => {
+      element('p', '보고 싶은 지원사업 자료를 고르면 그 목록으로 바뀝니다.', body).className = 'sheet-note';
+      for (const [key, label] of options) {
+        const row = sheetRow(body, { label });
+        row.setAttribute('aria-pressed', String(key === current));
+        row.onclick = () => { closeSheet(); onPick(key); };
+      }
+    },
+  });
+}
 function support(section) {
   section.classList.add('support-view');
-  const tracks = element('div', '', section);
+  const bar = element('div', '', section);
+  bar.className = 'support-toolbar';
+
+  // 1줄: 개인 혜택 / 사업자·기관 지원 세그먼트 + 출처 필 + (gov24일 때) 정렬 필
+  const row1 = element('div', '', bar);
+  row1.className = 'support-row support-row-1';
+  const tracks = element('div', '', row1);
   tracks.className = 'support-track';
   tracks.setAttribute('role', 'group');
   tracks.setAttribute('aria-label', '지원사업 구분');
@@ -2269,11 +2355,37 @@ function support(section) {
   const businessButton = element('button', '사업자·기관 지원', tracks);
   businessButton.type = 'button';
   businessButton.dataset.track = 'business';
-  const modes = element('div', '', section);
-  modes.className = 'support-modes';
-  modes.setAttribute('role', 'group');
-  modes.setAttribute('aria-label', '지원사업 보기');
+  const spacer = element('span', '', row1);
+  spacer.className = 'support-row-spacer';
+  spacer.setAttribute('aria-hidden', 'true');
+  const sourceButton = element('button', '', row1);
+  sourceButton.type = 'button';
+  sourceButton.className = 'support-pill support-source';
+  sourceButton.setAttribute('aria-haspopup', 'dialog');
+  const sourceLabel = element('span', '정부24 혜택', sourceButton);
+  sourceLabel.className = 'support-pill-label';
+  const sourceCaret = element('span', '', sourceButton);
+  sourceCaret.className = 'support-pill-caret';
+  sourceCaret.setAttribute('aria-hidden', 'true');
+  const sortSlot = element('span', '', row1);
+  sortSlot.className = 'support-sort-slot';
+
+  // 2줄: ⚙ 내 조건 + 상황 칩 (gov24 혜택 화면에서만 보인다)
+  const row2 = element('div', '', bar);
+  row2.className = 'support-row support-row-2';
+  const condSlot = element('div', '', row2);
+  condSlot.className = 'support-cond-slot';
+  const vsep = element('span', '', row2);
+  vsep.className = 'support-vsep';
+  vsep.setAttribute('aria-hidden', 'true');
+  const chipsSlot = element('div', '', row2);
+  chipsSlot.className = 'support-situation-chips';
+  chipsSlot.setAttribute('role', 'group');
+  chipsSlot.setAttribute('aria-label', '상황별 빠른 조건');
+
   const panel = element('div', '', section);
+  const slots = { row2, condSlot, chipsSlot, sortSlot };
+
   function selectMode(mode) {
     if (!SUPPORT_MODES.includes(mode)) mode = 'gov24';
     supportMode = mode;
@@ -2281,22 +2393,20 @@ function support(section) {
     if (!business) supportPersonalMode = mode;
     personalButton.setAttribute('aria-pressed', String(!business));
     businessButton.setAttribute('aria-pressed', String(business));
-    modes.replaceChildren();
-    for (const [key, title] of business ? SUPPORT_BUSINESS_MODES : SUPPORT_PERSONAL_MODES) {
-      const button = element('button', '', modes);
-      title.split('|').forEach((part, index) => {
-        if (index) button.append(document.createElement('wbr'));
-        button.append(part);
-      });
-      button.type = 'button';
-      button.dataset.mode = key;
-      button.setAttribute('aria-pressed', String(key === mode));
-      button.onclick = () => selectMode(key);
-    }
+    const list = business ? SUPPORT_BUSINESS_MODES : SUPPORT_PERSONAL_MODES;
+    const current = list.find(([key]) => key === mode) || [mode, mode];
+    sourceLabel.textContent = current[1];
+    sourceButton.setAttribute('aria-label', '출처 선택: ' + current[1]);
+    const isGov24 = mode === 'gov24';
+    row2.hidden = !isGov24;
+    sortSlot.hidden = !isGov24;
+    condSlot.replaceChildren();
+    chipsSlot.replaceChildren();
+    sortSlot.replaceChildren();
     panel.replaceChildren();
     const body = element('section', '', panel);
-    if (mode === 'gov24') gov24Benefits(body, selectMode);
-    if (mode === 'education') trainingOpenings(element('section', '', body), providerQuery);
+    if (mode === 'gov24') gov24Benefits(body, selectMode, slots);
+    if (mode === 'education' || mode === 'training') trainingOpenings(element('section', '', body), providerQuery);
     if (mode === 'business') {
       const notices = element('section', '', body);
       notices.className = 'business-openings';
@@ -2306,6 +2416,10 @@ function support(section) {
     if (['culture', 'sports', 'childcare', 'energy'].includes(mode)) supportProviders(body, mode);
     if (mode === 'manual') supportManual(body);
   }
+  sourceButton.onclick = () => {
+    const list = supportMode === 'business' ? SUPPORT_BUSINESS_MODES : SUPPORT_PERSONAL_MODES;
+    openSupportSourceSheet(list, supportMode, key => selectMode(key));
+  };
   personalButton.onclick = () => {
     if (supportMode !== 'business') return;
     selectMode(supportPersonalMode || 'gov24');
@@ -2708,20 +2822,23 @@ function openMenuSheet() {
   openSheet({
     title: '공공모아',
     build: body => {
-      element('p', '공공모아 1.1.13 · 생활 정보를 한곳에', body).className = 'sheet-note';
-      const theme = sheetRow(body, { label: '화면 테마', note: '라이트 / 다크' });
-      theme.append(Object.assign(document.createElement('span'), {
-        className: 'row-value', textContent: isNight() ? '다크' : '라이트',
-      }));
+      element('p', '공공모아 1.1.15 · 우리 동네 공공정보를 한곳에', body).className = 'sheet-note';
+      sheetLabel(body, '화면');
+      const theme = sheetRow(body, { label: '화면 테마', note: isNight() ? '다크 모드 사용 중' : '라이트 모드 사용 중' });
+      const themeValue = element('span', isNight() ? '다크' : '라이트', theme);
+      themeValue.className = 'row-value';
       theme.onclick = () => {
         const next = !isNight();
         if (window.gonggongmoaSetNight) window.gonggongmoaSetNight(next);
         theme.querySelector('.row-value').textContent = next ? '다크' : '라이트';
+        theme.querySelector('.row-note').textContent = next ? '다크 모드 사용 중' : '라이트 모드 사용 중';
       };
+      sheetLabel(body, '지역');
       const locate = sheetRow(body, { label: '내 위치로 찾기', note: '지금 있는 동네를 시·군·구로 확인해요', icon: gpsIcon });
       locate.onclick = () => { closeSheet(); requestPlace(null); };
       const pick = sheetRow(body, { label: '지역 변경', note: headerRegionText(true) });
       pick.onclick = () => { closeSheet(); openRegionSheet(); };
+      sheetLabel(body, '더 찾아보기');
       const all = sheetRow(body, { label: '전체 카테고리', note: '여섯 가지 공공정보를 한 번에' });
       all.onclick = () => { closeSheet(); location.hash = 'all'; };
       const freeRow = sheetRow(body, { label: '무료로 이용하기', note: '무료 행사·시설·강좌' });

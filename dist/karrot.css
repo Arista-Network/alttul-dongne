@@ -1619,3 +1619,338 @@ html[data-night="1"] .cond-actions button.primary { border-color: #f2f2f2; backg
   .gov24-programs { padding-left: 12px; padding-right: 12px; }
   .cond-region { grid-template-columns: 1fr; }
 }
+
+/* ══ 1.1.15 — 라이트 모드 공공 블루 포인트 · 전체 메뉴/필터 배치 정리 ═════════════
+   포인트 #1D4ED8 · 보조 #3B82F6 · 틴트 #EFF6FF · 보더 틴트 #BFDBFE.
+   다크 모드(html[data-night="1"])는 위쪽 무채색 규칙을 그대로 쓴다(여기 규칙은 라이트 전용). */
+:root {
+  --k-accent: #1d4ed8;
+  --k-accent-2: #3b82f6;
+  --k-accent-ink: #1e40af;
+  --k-accent-tint: #eff6ff;
+  --k-accent-tint-border: #bfdbfe;
+}
+
+/* ① 모바일 중복 네비 제거 — 390px에서는 하단 5탭이 있으므로 상단 #tabChips 줄은 숨긴다.
+      (PC 넓은 화면 681px 이상에서만 유지) */
+@media (max-width: 680px) {
+  .app-header .tab-chips { display: none; }
+}
+
+/* ② 라이트 모드 블루 포인트 — 활성 하단 탭 · 활성 탭 칩 · 서브 탭 칩 */
+html:not([data-night="1"]) .mobile-nav button[aria-current="page"] { color: var(--k-accent); }
+html:not([data-night="1"]) .mobile-nav button[aria-current="page"] span {
+  width: 42px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--k-accent-tint);
+}
+html:not([data-night="1"]) .app-header .tab-chips button[aria-current="page"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: #ffffff;
+}
+html:not([data-night="1"]) .service-page :is(.space-modes, .support-modes) [aria-current="page"],
+html:not([data-night="1"]) .service-page :is(.space-modes, .support-modes) [aria-pressed="true"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: #ffffff;
+}
+/* 서브 탭 칩 줄은 위쪽 여백을 조금 줄여 카드가 먼저 보이게 */
+.service-page :is(.space-modes, .support-modes) { padding: 8px 14px 0; }
+
+/* 필터 줄 모서리 — shell.css의 15px 둥근 모서리가 남지 않게 */
+.service-page .controls { border-radius: 0; }
+
+/* ③ 지원사업 2줄 컨트롤 (1줄: 세그먼트 + 출처·정렬 필 / 2줄: ⚙ 내 조건 + 상황 칩) */
+.support-toolbar { padding: 2px 0 0; }
+.support-row { display: flex; align-items: center; }
+.support-row[hidden] { display: none !important; }
+.support-row-1 {
+  gap: 5px;
+  min-height: 38px;
+  padding: 4px 14px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.support-row-1::-webkit-scrollbar { display: none; }
+.support-row-spacer { flex: 1 1 2px; min-width: 0; }
+.support-view .support-track {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--k-fill);
+}
+.support-view .support-track button {
+  flex: 0 0 auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--k-muted);
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.support-view .support-track button[aria-pressed="true"] {
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .12);
+}
+html:not([data-night="1"]) .support-view .support-track button[aria-pressed="true"] { color: var(--k-accent-ink); }
+html[data-night="1"] .support-view .support-track button[aria-pressed="true"] { background: var(--k-fill-strong); }
+
+.support-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 9px 0 11px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.support-pill-caret {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 1px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.support-source { border-color: var(--k-accent-tint-border); background: var(--k-accent-tint); color: var(--k-accent-ink); }
+.support-pill.is-set { border-color: var(--k-accent-tint-border); background: var(--k-accent-tint); color: var(--k-accent-ink); }
+html[data-night="1"] .support-source,
+html[data-night="1"] .support-pill.is-set { border-color: var(--k-line-strong); background: var(--k-fill); color: var(--k-ink); }
+.support-sort-slot { display: inline-flex; flex: 0 0 auto; }
+.support-sort-slot[hidden] { display: none; }
+
+.support-row-2 { gap: 6px; height: 41px; padding: 7px 0 0 14px; }
+.support-cond-slot { display: inline-flex; flex: 0 0 auto; }
+.support-vsep { flex: 0 0 auto; width: 1px; height: 16px; margin: 0 1px; background: var(--k-line-strong); }
+.support-cond-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--k-accent-tint-border);
+  border-radius: 999px;
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.support-cond-btn .cond-ico { display: grid; place-items: center; width: 14px; height: 14px; }
+.support-cond-btn .cond-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.support-cond-btn .cond-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--k-accent); }
+.support-cond-btn.is-set .cond-dot { display: inline-block; }
+html[data-night="1"] .support-cond-btn { border-color: var(--k-line-strong); background: var(--k-fill); color: var(--k-ink); }
+html[data-night="1"] .support-cond-btn .cond-dot { background: var(--k-ink); }
+.support-situation-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 26px 2px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+}
+.support-situation-chips::-webkit-scrollbar { display: none; }
+.support-situation-chips button {
+  flex: 0 0 auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.support-situation-chips button[aria-pressed="true"] {
+  border-color: var(--k-line-strong);
+  background: var(--k-fill-strong);
+  color: var(--k-ink);
+  font-weight: 800;
+}
+html:not([data-night="1"]) .support-situation-chips button[aria-pressed="true"] {
+  border-color: var(--k-accent-tint-border);
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+  font-weight: 800;
+}
+
+/* ④ 정부24 혜택 — 한 줄 요약 · 검색 칩 · 카드 계층 · 블루 배지/버튼 */
+.gov24-meta-row { padding: 0; }
+.gov24-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--k-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.gov24-status-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gov24-status-main b { color: var(--k-ink); font-weight: 800; }
+.gov24-status-date { flex: 0 0 auto; color: var(--k-muted); font-weight: 500; }
+.gov24-query-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 6px;
+  padding: 6px 6px 6px 11px;
+  border: 1px solid var(--k-accent-tint-border);
+  border-radius: 10px;
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.gov24-query-chip[hidden] { display: none; }
+.gov24-query-chip .query-clear {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: .78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+html[data-night="1"] .gov24-query-chip { border-color: var(--k-line-strong); background: var(--k-fill); color: var(--k-ink); }
+
+.gov24-list { margin-top: 0; }
+.gov24-card { padding: 14px 16px 15px; }
+.gov24-card-top { gap: 5px; }
+.gov24-field { margin-left: auto; }
+.gov24-title { margin-top: 9px; font-size: 1.06rem; line-height: 1.35; letter-spacing: -.03em; }
+.gov24-org { margin-top: 3px; font-size: .8rem; font-weight: 700; }
+.gov24-summary { margin-top: 6px; font-size: .845rem; line-height: 1.55; }
+.gov24-deadline { margin-top: 5px; font-size: .76rem; }
+.gov24-actions { margin-top: 12px; }
+
+html:not([data-night="1"]) .gov24-dday.always {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--k-accent-tint-border);
+  border-radius: 7px;
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+  font-weight: 800;
+}
+html:not([data-night="1"]) .gov24-dday.always::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--k-accent);
+}
+html:not([data-night="1"]) .gov24-dday.urgent { background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .gov24-dday.soon {
+  border: 1px solid var(--k-accent-tint-border);
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+}
+html:not([data-night="1"]) .gov24-method { border-radius: 7px; }
+
+/* 주요 액션 버튼: 라이트에서는 공공 블루 그라데이션, 다크는 기존 흑백 알약 유지 */
+html:not([data-night="1"]) :is(.detail-button, .card-actions button.detail-button, .card-links button.detail-button) {
+  border-color: var(--k-accent) !important;
+  background: linear-gradient(180deg, var(--k-accent-2) 0%, var(--k-accent) 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 8px rgba(29, 78, 216, .26);
+}
+html:not([data-night="1"]) .gov24-actions a {
+  border-color: var(--k-line-strong) !important;
+  background: var(--k-surface) !important;
+  color: var(--k-sub) !important;
+}
+
+/* ⑤ 홈 · 전체 카테고리 아이콘 틴트 · 간격 정리 */
+html:not([data-night="1"]) #view .discovery-grid .feature-symbol {
+  background: var(--k-accent-tint);
+  color: var(--k-accent);
+}
+html:not([data-night="1"]) .home .shortcut-grid .feature-symbol { background: var(--k-accent-tint); color: var(--k-accent); }
+html:not([data-night="1"]) .home .shortcut-grid .feature-arrow { background: var(--k-accent-tint); color: var(--k-accent); }
+@media (max-width: 680px) {
+  #view .content.home { padding: 8px 12px 24px; }
+  .home .home-categories, .home .home-shortcuts { margin-top: 10px; padding: 13px 12px; border-radius: 16px; }
+  .home .home-categories h2, .home .home-shortcuts h2 { margin-bottom: 9px; }
+  .home .discovery-grid { gap: 6px; }
+  .home .discovery-grid .feature { min-height: 78px; padding: 7px 3px; border-radius: 13px; }
+  .home .shortcut-grid { gap: 6px; }
+  .home .shortcut-grid .feature { min-height: 52px; padding: 8px 10px; border-radius: 12px; }
+}
+
+/* ⑥ 시트 · 내 조건 · 상세 시트의 블루 포인트 (라이트 전용) */
+html:not([data-night="1"]) .sheet-row .row-icon { color: var(--k-accent); }
+html:not([data-night="1"]) .sheet-row[aria-pressed="true"] { color: var(--k-accent-ink); }
+html:not([data-night="1"]) .sheet-row[aria-pressed="true"]::after { color: var(--k-accent); }
+html:not([data-night="1"]) .sheet-chips button[aria-pressed="true"] { border-color: var(--k-accent); background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .sheet-search button { background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .sheet-empty button { background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .cond-actions button.primary { border-color: var(--k-accent); background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .gov24-cond-open { border-color: var(--k-accent); color: var(--k-accent-ink); }
+html:not([data-night="1"]) .detail-head .entry-status.open {
+  border: 1px solid var(--k-accent-tint-border);
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+}
+html:not([data-night="1"]) .detail-actions > a:first-child,
+html:not([data-night="1"]) .detail-actions > button:first-child { border-color: var(--k-accent); background: var(--k-accent); color: #ffffff; }
+
+/* ⑦ 키보드 포커스 링 — 라이트는 블루, 다크는 기존 회색 테두리 유지 */
+html:not([data-night="1"]) :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--k-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .support-row-1 { padding-inline: 12px; gap: 4px; }
+  .support-row-2 { padding-left: 12px; }
+  .support-view .support-track button { padding: 0 8px; font-size: .72rem; }
+  .support-pill { padding: 0 8px 0 9px; font-size: .71rem; }
+  .gov24-card { padding: 13px 12px 14px; }
+  .gov24-status { padding-inline: 12px; }
+}

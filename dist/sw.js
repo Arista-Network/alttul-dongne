@@ -1,10 +1,10 @@
-/* 공공모아 service worker — 앱 셸 오프라인 캐시 (gonggongmoa-v2).
+/* 공공모아 service worker — 앱 셸 오프라인 캐시 (gonggongmoa-v3).
    화면(navigation)은 네트워크 우선, 실패하면 캐시된 index.html.
    앱 셸(html·css·js·아이콘)은 캐시 우선 + 뒤에서 갱신.
    데이터(.json)와 하위 앱(goodprice·public-facilities·local-events)은 캐시하지 않고 네트워크로 바로 보낸다.
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
    https 배포에서만 등록된다(index.html 참고). */
-const CACHE = "gonggongmoa-v2";
+const CACHE = "gonggongmoa-v3";
 const ASSETS = [
   "./",
   "./index.html",
