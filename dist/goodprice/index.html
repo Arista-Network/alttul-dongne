@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#272727" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
+  <script>
+  (function () {
+    var root = document.documentElement, night = false, host = null;
+    try { if (window.parent && window.parent !== window) host = window.parent.document.documentElement; } catch (error) {}
+    if (host && host.getAttribute('data-night') === '1') night = true;
+    else {
+      var bridge = window.GonggongmoaTheme;
+      night = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        || Boolean(bridge && bridge.isNight && bridge.isNight())
+        || /(?:^|[?&])night=1(?:&|$)/.test(location.search);
+    }
+    if (night) root.setAttribute('data-night', '1');
+  })();
+  </script>
+  <meta name="description" content="공식 공개자료로 전국 착한가격업소의 메뉴와 가격을 비교하세요. 지역, 예산, 관심 업소를 한곳에서.">
+  <title>착한가격 - 우리동네 착한가격업소 찾기</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <script>if (new URLSearchParams(location.search).get("hub") === "1") document.body.dataset.hub = "true";</script>
+  <a class="skip" href="#results">검색 결과로 이동</a>
+  <header class="topbar"><div class="top-inner">
+    <a class="brand" href="./" aria-label="착한가격 홈"><span class="brand-icon" aria-hidden="true"></span>착한가격</a>
+    <nav aria-label="주요 메뉴"><button id="browse" class="nav-btn active" type="button">업소 찾기</button><button id="saved" class="nav-btn" type="button" aria-pressed="false">관심 업소 <span id="saved-count">0</span></button></nav>
+  </div></header>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title"><span>우리 동네</span> 착한가격업소 찾기</h1>
+        <p class="hero-text">먹고 싶은 메뉴와 예산으로 찾고, 지역화폐·온누리 사용처도 확인하세요.</p>
+      </div>
+      <div class="hero-pattern" aria-hidden="true"><span class="hero-token">₩</span></div>
+    </section>
+    <section id="search-section" class="search-area" aria-label="업소 검색과 필터">
+      <form id="search-form" role="search"><label class="search-label" for="query">업소·메뉴 검색</label><span aria-hidden="true" class="search-icon"></span><input id="query" type="search" placeholder="메뉴·업소명·동네 검색" autocomplete="off" maxlength="100"><button class="primary" type="submit">검색</button></form>
+      <div class="region-row">
+        <details id="region-picker" class="region-picker"><summary>지역 선택 <span id="region-count">전국</span></summary><div class="region-popover"><div class="popover-heading"><strong>여러 지역을 함께 비교</strong><button id="clear-regions" type="button" class="text-button">전국 선택</button></div><div id="region-options" class="region-options"></div></div></details>
+        <div id="selected-regions" class="selected-regions" aria-label="선택한 지역"></div>
+      </div>
+      <div class="filter-fields">
+        <label class="field"><span>시·군·구</span><select id="district"><option value="">전체</option></select></label>
+        <label class="field"><span>업종</span><select id="category"><option value="">전체 업종</option></select></label>
+        <label class="field"><span>메뉴 예산</span><select id="budget"><option value="">제한 없음</option><option value="5000">5,000원 이하</option><option value="7000">7,000원 이하</option><option value="10000">10,000원 이하</option><option value="15000">15,000원 이하</option><option value="20000">20,000원 이하</option></select></label>
+        <button id="reset" class="quiet filter-reset" type="button">필터 초기화</button>
+      </div>
+      <p class="filter-help">메뉴를 검색하고 예산을 선택하면, <strong>해당 메뉴의 가격</strong>을 기준으로 찾습니다.</p>
+    </section>
+    <div id="health" class="health" role="status" hidden></div>
+    <section id="results" class="results" aria-labelledby="results-title" tabindex="-1">
+      <div class="results-head"><div><p class="section-caption" id="view-caption">전국의 좋은 가격을 모았습니다</p><h2 id="results-title">업소 <span id="result-count">—</span>곳</h2></div><label class="sort-label" for="sort">정렬 <select id="sort"><option value="name">지역·이름순</option><option value="price-asc">해당 메뉴 낮은 가격순</option><option value="price-desc">해당 메뉴 높은 가격순</option></select></label></div>
+      <div class="data-note"><span aria-hidden="true">ⓘ</span><p id="data-note-text">방문 전 현재 가격과 영업 여부를 확인해 주세요.</p></div>
+      <div id="cards" class="cards" aria-live="polite" aria-busy="true"><p class="loading">공식 데이터를 불러오고 있습니다.</p></div>
+      <div class="pagination" id="pagination" hidden><button id="prev" type="button" class="secondary">이전</button><span id="page-info"></span><button id="next" type="button" class="secondary">다음</button></div>
+    </section>
+  </main>
+  <footer><div><a class="footer-brand" href="./">착한가격</a><p><a href="privacy.html">앱 정보·개인정보 처리방침</a></p></div></footer>
+  <aside id="compare-bar" class="compare-bar" aria-label="선택한 업소 비교" hidden><div><strong id="compare-count">0곳 선택</strong><span id="compare-names"></span></div><button id="clear-compare" class="text-button" type="button">비우기</button><button id="open-compare" class="primary" type="button">가격 비교</button></aside>
+  <dialog id="modal"><div class="modal-top"><span class="eyebrow">착한가격</span><button id="close-modal" class="icon-button" type="button" aria-label="닫기">×</button></div><div id="modal-content"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

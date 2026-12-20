@@ -15,11 +15,11 @@ android {
 
     flavorDimensions += 'app'
     productFlavors {
-        alttuljido {
+        gonggongmoa {
             dimension 'app'
             applicationId 'io.github.aristanetwork.alttuljido'
-            resValue 'string', 'app_name', '알뜰지도'
-            resValue 'string', 'start_url', 'https://arista-network.github.io/alttul-dongne/'
+            resValue 'string', 'app_name', '공공모아'
+            resValue 'string', 'start_url', 'https://gonggongmoa-kr.pages.dev/'
         }
         dongnegonggan {
             dimension 'app'

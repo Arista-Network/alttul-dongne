@@ -1,0 +1,646 @@
+@font-face { font-family: GowunDodum; src: url("fonts/GowunDodum-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+:root { font-family:GowunDodum,"Malgun Gothic",sans-serif; color:#2a2a2a; background:#f2f2f2; --green:#3e3e3e; --line:#e3e3e3; --paper:#f2f2f2; --muted:#5e5e5e; }
+body, input, select, button { font-family:inherit; }
+body[data-hub=true] :is(.filters,.search-area,.shop-card,.card,dialog) { background:#fcfcfc; border-color:#e3e3e3; border-radius:16px; }
+body[data-hub=true] input[type="search"] { color:#2a2a2a; }
+body[data-hub=true] :is(.options,.select-row) select { min-height:44px; }
+body[data-hub=true] :is(button.primary,.official) { background:#404040; color:#ffffff; }
+body[data-hub=true] .results-heading, body[data-hub=true] .results-head { color:#313131; }
+body[data-hub=true] :is(.select-label select,#query,.region-picker summary) { min-height:44px; border-radius:14px; border-color:#e3e3e3; background-color:#fcfcfc; color:#2a2a2a; font-size:.93rem; }
+body[data-hub=true] .sort-label { gap:7px; }
+body[data-hub=true] .sort-label select { min-height:38px; padding:4px 26px 4px 10px; border:1px solid #e6e6e6; border-radius:11px; background-color:#f7f7f7; color:#2a2a2a; font-size:.88rem; }
+body[data-hub=true] :is(.select-label,.sort-label) { color:#5e5e5e; font-size:.8rem; }
+body[data-hub=true] .brand { font-weight:700; letter-spacing:-.06em; }
+body[data-hub=true] :is(.hero h1,.results h2,.shop-card h3) { letter-spacing:-.055em; }
+body[data-hub=true] :is(.primary,.energy-filters button[type=submit]) { background:#404040; border-color:#404040; }
+body[data-hub=true] .nav-btn { font-weight:700; }
+body[data-hub=true] .region-row { display:none; }
+
+/* 1.1.7 — 탭 안에서도 앱과 같은 세그먼트·필터 카드 모양 */
+body[data-hub=true] .top-inner { display:block; padding:0 0 12px; }
+body[data-hub=true] .top-inner nav { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; width:100%; padding:4px; border-radius:13px; background:#eeeeee; }
+body[data-hub=true] .nav-btn { min-height:46px; padding:7px 6px; border:1px solid transparent; border-radius:9px; background:transparent; color:#4e4e4e; font-size:.92rem; }
+body[data-hub=true] .nav-btn.active { color:#3b3b3b; background:#fcfcfc; border-color:#dcdcdc; box-shadow:0 1px 3px #2f2f2f20; }
+body[data-hub=true] .search-area, body[data-hub=true] .filters { padding:14px; border-radius:14px; }
+body[data-hub=true] .search-area .filter-help { display:none; }
+/* 임베드 화면의 select 시트(choice-menu) — 앱과 같은 모양 */
+body[data-hub=true] .choice-menu { position:fixed; inset:auto 0 0; margin:0 auto; width:100%; max-width:100%; max-height:72dvh; padding:0 0 10px; border:0; border-radius:24px 24px 0 0; background:#fcfcfc; color:#2a2a2a; box-shadow:0 -12px 40px #22222240; }
+body[data-hub=true] .choice-menu[open] { display:flex; flex-direction:column; }
+body[data-hub=true] .choice-menu::backdrop { background:#22222259; }
+body[data-hub=true] .choice-menu header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-bottom:1px solid #eaeaea; }
+body[data-hub=true] .choice-menu h2 { margin:0; font-size:1.05rem; letter-spacing:-.03em; }
+body[data-hub=true] .choice-menu header button { width:38px; height:38px; border:0; border-radius:50%; background:#f0f0f0; color:#383838; font-size:1.2rem; }
+body[data-hub=true] .choice-options { overflow-y:auto; padding:6px 10px 10px; overscroll-behavior:contain; }
+body[data-hub=true] .choice-options button { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:46px; padding:8px 12px; border:0; border-radius:12px; background:transparent; color:inherit; font:inherit; text-align:start; }
+body[data-hub=true] .choice-options button[aria-pressed="true"] { background:#e8e8e8; color:#363636; font-weight:700; }
+body[data-hub=true] .choice-options button[aria-pressed="true"]::after { content:"✓"; }
+body[data-hub=true] .choice-options button:hover { background:#f2f2f2; }
+/* 1.1.7 — 다크 모드 */
+html[data-night="1"] { background:#121212; color:#ebebeb; color-scheme:dark; }
+html[data-night="1"] body[data-hub=true] { background:#121212; color:#ebebeb; --line:#323232; --paper:#121212; --muted:#acacac; }
+html[data-night="1"] body[data-hub=true] :is(.filters,.search-area,.shop-card,.card,dialog) { background:#1a1a1a; border-color:#323232; color:#ebebeb; }
+html[data-night="1"] body[data-hub=true] input[type="search"], html[data-night="1"] body[data-hub=true] :is(.options,.select-row) select { background-color:#181818; border-color:#373737; color:#ebebeb; }
+html[data-night="1"] body[data-hub=true] input[type="search"]::placeholder { color:#8d8d8d; }
+html[data-night="1"] body[data-hub=true] .select-label, html[data-night="1"] body[data-hub=true] .sort-label, html[data-night="1"] body[data-hub=true] label { color:#b2b2b2; }
+html[data-night="1"] body[data-hub=true] :is(.results,.results-head,.results-heading,.section-caption,.data-note,#status,.course-place,.address,.minor) { color:#a8a8a8; }
+html[data-night="1"] body[data-hub=true] :is(.results h2,.results-heading h2,.card h3,.shop-card h3) { color:#ebebeb; }
+html[data-night="1"] body[data-hub=true] :is(.quiet,.text-button,.detail-link,.card button,.more,.link-button) { color:#bdbdbd; }
+html[data-night="1"] body[data-hub=true] .card button, html[data-night="1"] body[data-hub=true] .more, html[data-night="1"] body[data-hub=true] .link-button { background:#222222; border-color:#3c3c3c; }
+html[data-night="1"] body[data-hub=true] :is(.badge,.event-fee,.schedule-filter button) { color:#dedede; }
+html[data-night="1"] body[data-hub=true] .schedule-filter { background:#202020; }
+html[data-night="1"] body[data-hub=true] .schedule-filter button { background:transparent; border-color:transparent; }
+html[data-night="1"] body[data-hub=true] .schedule-filter button[aria-pressed="true"] { background:#2e2e2e; border-color:#424242; color:#d9d9d9; }
+html[data-night="1"] body[data-hub=true] :is(.booking,.program-facts) { background:#202020; color:#d8d8d8; }
+html[data-night="1"] body[data-hub=true] dialog::backdrop { background:#070707cc; }
+html[data-night="1"] body[data-hub=true] .top-inner nav { background:#202020; }
+html[data-night="1"] body[data-hub=true] .nav-btn { color:#a8a8a8; }
+html[data-night="1"] body[data-hub=true] .nav-btn.active { color:#d9d9d9; background:#2e2e2e; border-color:#424242; box-shadow:none; }
+html[data-night="1"] body[data-hub=true] .choice-menu { background:#1a1a1a; color:#ebebeb; box-shadow:0 -12px 40px #0009; }
+html[data-night="1"] body[data-hub=true] .choice-menu header { border-bottom-color:#2c2c2c; }
+html[data-night="1"] body[data-hub=true] .choice-menu header button { background:#252525; color:#dadada; }
+html[data-night="1"] body[data-hub=true] .choice-options button:hover { background:#242424; }
+html[data-night="1"] body[data-hub=true] .choice-options button[aria-pressed="true"] { background:#2e2e2e; color:#d9d9d9; }
+html[data-night="1"] body[data-hub=true] #query { background:#141414; border-color:#3a3a3a; color:#ebebeb; }
+html[data-night="1"] body[data-hub=true] #query::placeholder { color:#8d8d8d; }
+html[data-night="1"] body[data-hub=true] .sort-label select { background-color:#181818; border-color:#373737; color:#e2e2e2; }
+html[data-night="1"] body[data-hub=true] .sort-label, html[data-night="1"] body[data-hub=true] .filter-help { color:#a8a8a8; }
+html[data-night="1"] body[data-hub=true] :is(.primary,.energy-filters button[type=submit]) { background:#515151; border-color:#515151; color:#f6f6f6; }
+html[data-night="1"] body[data-hub=true] .filter-fields .field { color:#b2b2b2; }
+html[data-night="1"] body[data-hub=true] .filter-fields .field select { border-color:#373737; color:#e2e2e2; background:#181818 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23959595' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center/14px; }
+html[data-night="1"] body[data-hub=true] .quiet, html[data-night="1"] body[data-hub=true] .filter-reset { color:#bdbdbd; }
+html[data-night="1"] body[data-hub=true] .region-caption, html[data-night="1"] body[data-hub=true] .data-note { color:#a8a8a8; }
+
+/* 1.1.9 — 앱 안(iframe) 화면도 당근풍 화이트/블랙으로 통일한다.
+   메인 앱과 같은 토큰: 표면 #ffffff/#171717 · 바탕 #f5f5f5/#0f0f0f · 선 #ededed/#2b2b2b */
+body[data-hub="true"] {
+  background: #f5f5f5;
+  color: #191919;
+  --surface: #ffffff;
+  --paper: #f5f5f5;
+  --ink: #191919;
+  --line: #ededed;
+  --muted: #8b8b8b;
+  --green: #191919;
+  --fill: #f2f2f2;
+}
+body[data-hub="true"] :is(.filters, .search-area, .shop-card, .card, dialog, .compare-bar, .empty) {
+  background: #ffffff;
+  border-color: #ededed;
+  border-radius: 16px;
+  color: #191919;
+}
+body[data-hub="true"] :is(.search-area, .filters) { padding: 14px; }
+body[data-hub="true"] input[type="search"], body[data-hub="true"] #query {
+  background: #f2f2f2;
+  border-color: transparent;
+  color: #191919;
+  border-radius: 12px;
+}
+body[data-hub="true"] :is(.options, .select-row) select,
+body[data-hub="true"] .select-label select,
+body[data-hub="true"] .filter-fields .field select,
+body[data-hub="true"] .sort-label select,
+body[data-hub="true"] .region-picker summary {
+  background-color: #f2f2f2;
+  border-color: transparent;
+  color: #191919;
+  border-radius: 12px;
+}
+body[data-hub="true"] :is(.filter-fields .field, .select-label, .sort-label, #search-form .search-label, label) { color: #6b6b6b; }
+body[data-hub="true"] :is(.primary, button.primary, .energy-filters button[type=submit]) {
+  background: #191919;
+  border-color: #191919;
+  color: #ffffff;
+  border-radius: 12px;
+  font-weight: 700;
+}
+body[data-hub="true"] :is(.quiet, .text-button, .detail-link, .filter-reset, .inline-button, .link-button, .card button, .more) { color: #191919; }
+body[data-hub="true"] :is(.card button, .more, .link-button, .secondary) { background: #f2f2f2; border-color: transparent; border-radius: 10px; }
+body[data-hub="true"] .top-inner nav { background: #f2f2f2; border-radius: 12px; }
+body[data-hub="true"] .nav-btn { color: #6b6b6b; font-weight: 700; }
+body[data-hub="true"] .nav-btn.active { background: #ffffff; color: #191919; border-color: #ededed; box-shadow: none; }
+body[data-hub="true"] .schedule-filter { background: #f2f2f2; border-radius: 12px; }
+body[data-hub="true"] .schedule-filter button { background: transparent; border-color: transparent; color: #6b6b6b; }
+body[data-hub="true"] .schedule-filter button[aria-pressed="true"] { background: #ffffff; border-color: #ededed; color: #191919; }
+body[data-hub="true"] :is(.badge, .category-badge, .selected-regions button, #saved-count, .program-label) { background: #f2f2f2; color: #4a4a4a; }
+body[data-hub="true"] .event-fee { background: transparent; color: #4a4a4a; font-weight: 700; }
+body[data-hub="true"] :is(.results h2, .results-heading h2, .card h3, .shop-card h3, .title-button, .event-date, .event-venue) { color: #191919; }
+body[data-hub="true"] :is(#status, .results-head, .section-caption, .data-note, .address, .location, .minor, .muted, .event-description, .menu-range, .filter-help, .source-small) { color: #8b8b8b; }
+body[data-hub="true"] :is(#result-count, .menu-heading strong, .footer-brand) { color: #191919; }
+body[data-hub="true"] .booking { background: #f2f2f2; color: #191919; }
+body[data-hub="true"] .booking h3 { color: #191919; }
+body[data-hub="true"] :is(.facts dt, label) { color: #8b8b8b; }
+body[data-hub="true"] :is(.facts dd, .event-venue) { color: #191919; }
+body[data-hub="true"] .card-links .link-button, body[data-hub="true"] .card-actions a, body[data-hub="true"] .map-links a {
+  background: #f2f2f2; border-color: transparent; color: #191919; border-radius: 10px;
+}
+body[data-hub="true"] .official { background: #191919; color: #ffffff; border-color: #191919; }
+body[data-hub="true"] .toast { background: #191919; color: #ffffff; }
+body[data-hub="true"] dialog { border-radius: 20px; }
+body[data-hub="true"] dialog::backdrop { background: #00000066; }
+body[data-hub="true"] footer { border-top-color: #ededed; color: #8b8b8b; }
+body[data-hub="true"] .choice-menu { background: #ffffff; color: #191919; }
+body[data-hub="true"] .choice-menu header { border-bottom-color: #ededed; }
+body[data-hub="true"] .choice-menu header button { background: #f2f2f2; color: #191919; }
+body[data-hub="true"] .choice-options button:hover { background: #f2f2f2; }
+body[data-hub="true"] .choice-options button[aria-pressed="true"] { background: #ebebeb; color: #191919; }
+
+html[data-night="1"] body[data-hub="true"] {
+  background: #121212;
+  color: #f2f2f2;
+  --surface: #171717;
+  --paper: #121212;
+  --ink: #f2f2f2;
+  --line: #2b2b2b;
+  --muted: #9c9c9c;
+  --green: #f2f2f2;
+  --fill: #232323;
+}
+html[data-night="1"] body[data-hub="true"] :is(.filters, .search-area, .shop-card, .card, dialog, .compare-bar, .empty) { background: #171717; border-color: #2b2b2b; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] input[type="search"], html[data-night="1"] body[data-hub="true"] #query,
+html[data-night="1"] body[data-hub="true"] :is(.options, .select-row) select,
+html[data-night="1"] body[data-hub="true"] .select-label select,
+html[data-night="1"] body[data-hub="true"] .filter-fields .field select,
+html[data-night="1"] body[data-hub="true"] .sort-label select,
+html[data-night="1"] body[data-hub="true"] .region-picker summary { background-color: #232323; border-color: transparent; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(.filter-fields .field, .select-label, .sort-label, #search-form .search-label, label) { color: #9c9c9c; }
+html[data-night="1"] body[data-hub="true"] :is(.primary, button.primary, .energy-filters button[type=submit]) { background: #f2f2f2; border-color: #f2f2f2; color: #111111; }
+html[data-night="1"] body[data-hub="true"] :is(.quiet, .text-button, .detail-link, .filter-reset, .inline-button, .link-button, .card button, .more) { color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(.card button, .more, .link-button, .secondary) { background: #232323; border-color: transparent; }
+html[data-night="1"] body[data-hub="true"] .top-inner nav { background: #232323; }
+html[data-night="1"] body[data-hub="true"] .nav-btn { color: #9c9c9c; }
+html[data-night="1"] body[data-hub="true"] .nav-btn.active { background: #171717; color: #f2f2f2; border-color: #2b2b2b; }
+html[data-night="1"] body[data-hub="true"] .schedule-filter { background: #232323; }
+html[data-night="1"] body[data-hub="true"] .schedule-filter button { background: transparent; border-color: transparent; color: #9c9c9c; }
+html[data-night="1"] body[data-hub="true"] .schedule-filter button[aria-pressed="true"] { background: #171717; border-color: #2b2b2b; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(.badge, .category-badge, .selected-regions button, #saved-count, .program-label) { background: #232323; color: #d6d6d6; }
+html[data-night="1"] body[data-hub="true"] .event-fee { background: transparent; color: #d6d6d6; }
+html[data-night="1"] body[data-hub="true"] :is(.results h2, .results-heading h2, .card h3, .shop-card h3, .title-button, .event-date, .event-venue) { color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(#status, .results-head, .section-caption, .data-note, .address, .location, .minor, .muted, .event-description, .menu-range, .filter-help, .source-small) { color: #9c9c9c; }
+html[data-night="1"] body[data-hub="true"] :is(#result-count, .menu-heading strong, .footer-brand) { color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .booking { background: #232323; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .booking h3 { color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(.facts dd, .event-venue) { color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .card-links .link-button, html[data-night="1"] body[data-hub="true"] .card-actions a, html[data-night="1"] body[data-hub="true"] .map-links a { background: #232323; border-color: transparent; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .official { background: #f2f2f2; color: #111111; border-color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .toast { background: #f2f2f2; color: #111111; }
+html[data-night="1"] body[data-hub="true"] footer { border-top-color: #2b2b2b; color: #9c9c9c; }
+html[data-night="1"] body[data-hub="true"] .choice-menu { background: #171717; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .choice-menu header { border-bottom-color: #2b2b2b; }
+html[data-night="1"] body[data-hub="true"] .choice-menu header button { background: #232323; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .choice-options button:hover { background: #232323; }
+html[data-night="1"] body[data-hub="true"] .choice-options button[aria-pressed="true"] { background: #2d2d2d; color: #f2f2f2; }
+
+/* ── 1.1.9 당근 피드 — 임베드 화면도 흰 바탕 + 1px 구분선 목록 ───────── */
+body[data-hub="true"] { background: #ffffff; }
+body[data-hub="true"] header { padding: 0 !important; min-height: 0 !important; border: 0 !important; background: transparent !important; }
+body[data-hub="true"] header .brand,
+body[data-hub="true"] header.wrap { display: none !important; }
+body[data-hub="true"] .hero { display: none !important; }
+body[data-hub="true"] main { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; }
+body[data-hub="true"] .wrap { width: 100% !important; max-width: none !important; }
+
+/* 착한가격 상단 메뉴는 당근식 칩 줄로 */
+body[data-hub="true"] .top-inner { display: block; padding: 0 0 8px !important; }
+body[data-hub="true"] .top-inner nav { display: flex; gap: 6px; padding: 0; background: transparent; overflow-x: auto; scrollbar-width: none; }
+body[data-hub="true"] .top-inner nav::-webkit-scrollbar { display: none; }
+body[data-hub="true"] .nav-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4a4a4a;
+  font-size: .82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+body[data-hub="true"] .nav-btn.active { background: #191919; border-color: #191919; color: #ffffff; box-shadow: none; }
+
+/* 필터 상자 → 납작한 줄 */
+body[data-hub="true"] :is(.filters, .search-area, .compare-bar, .empty) {
+  padding: 0 0 8px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-hub="true"] .filter-help,
+body[data-hub="true"] .region-row,
+body[data-hub="true"] .filter-reset { display: none; }
+body[data-hub="true"] :is(.filters, .search-area) :is(.search, .search-label, label) { color: #8f8f8f; font-size: .76rem; font-weight: 600; }
+body[data-hub="true"] #search-form { display: flex; align-items: center; gap: 6px; }
+body[data-hub="true"] #search-form .search-label { display: none; }
+body[data-hub="true"] input[type="search"], body[data-hub="true"] #query {
+  min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: #f5f5f5; color: #191919; font-size: .9rem;
+}
+body[data-hub="true"] :is(.options, .select-row, .filter-fields) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin-top: 8px; }
+body[data-hub="true"] :is(.options, .select-row) select,
+body[data-hub="true"] .select-label select,
+body[data-hub="true"] .filter-fields .field select,
+body[data-hub="true"] .sort-label select,
+body[data-hub="true"] .region-picker summary {
+  min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: #f5f5f5; color: #191919; font-size: .84rem;
+}
+
+/* 카드 → 구분선 목록 */
+body[data-hub="true"] :is(.cards, .grid, #results) { display: block !important; }
+body[data-hub="true"] :is(.card, .shop-card) {
+  padding: 14px 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-hub="true"] :is(.card, .shop-card) h3 { margin: 2px 0 4px; font-size: .98rem; letter-spacing: -.03em; }
+body[data-hub="true"] .results-heading { margin: 14px 0 6px; padding: 0; border: 0; }
+body[data-hub="true"] .results-heading h2 { font-size: .95rem; font-weight: 800; }
+body[data-hub="true"] :is(.schedule-filter, .sort-row, .results-head) { background: transparent; }
+body[data-hub="true"] :is(.fact, .facts, .program-facts, .booking) { background: transparent; border: 0; padding-left: 0; padding-right: 0; }
+body[data-hub="true"] .card-links { margin-top: 8px; }
+body[data-hub="true"] :is(.card-links a, .card-actions a, .link-button, .card button, .more, .secondary, .detail-link, .quiet) {
+  border: 0; border-radius: 8px; background: #f5f5f5; color: #4a4a4a; font-weight: 700; font-size: .78rem;
+}
+body[data-hub="true"] :is(.cards, .grid) > .card:last-child { border-bottom: 0; }
+body[data-hub="true"] footer { display: none; }
+
+html[data-night="1"] body[data-hub="true"] { background: #0f0f0f; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] .nav-btn { border-color: #2f2f2f; background: #0f0f0f; color: #c9c9c9; }
+html[data-night="1"] body[data-hub="true"] .nav-btn.active { background: #f2f2f2; border-color: #f2f2f2; color: #111111; }
+html[data-night="1"] body[data-hub="true"] :is(.filters, .search-area, .compare-bar, .empty, .card, .shop-card) { background: transparent !important; border-color: #232323 !important; }
+html[data-night="1"] body[data-hub="true"] input[type="search"], html[data-night="1"] body[data-hub="true"] #query,
+html[data-night="1"] body[data-hub="true"] :is(.options, .select-row) select,
+html[data-night="1"] body[data-hub="true"] .select-label select,
+html[data-night="1"] body[data-hub="true"] .filter-fields .field select,
+html[data-night="1"] body[data-hub="true"] .sort-label select,
+html[data-night="1"] body[data-hub="true"] .region-picker summary { background: #1c1c1c; color: #f2f2f2; }
+html[data-night="1"] body[data-hub="true"] :is(.card, .shop-card) { border-bottom-color: #232323 !important; }
+html[data-night="1"] body[data-hub="true"] :is(.card-links a, .card-actions a, .link-button, .card button, .more, .secondary, .detail-link, .quiet) { background: #1c1c1c; color: #d6d6d6; }
+
+/* 임베드 화면: 좌우 여백·필터 압축 (1.1.9 당근 피드 마무리) */
+body[data-hub="true"] { padding: 0 16px !important; overflow-x: hidden; }
+body[data-hub="true"] :is(.options, .select-row, .filter-fields) {
+  display: flex !important;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  margin-top: 8px;
+  scrollbar-width: none;
+}
+body[data-hub="true"] :is(.options, .select-row, .filter-fields)::-webkit-scrollbar { display: none; }
+body[data-hub="true"] :is(.options, .select-row, .filter-fields) > label {
+  flex: 0 0 auto;
+  display: block;
+  font-size: 0;
+  line-height: 0;
+  min-width: 0;
+}
+body[data-hub="true"] :is(.options, .select-row, .filter-fields) select {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: .8rem;
+  border-radius: 999px;
+}
+body[data-hub="true"] .filters .search { font-size: 0; line-height: 0; }
+body[data-hub="true"] .filters .search input { font-size: .9rem; }
+body[data-hub="true"] :is(.schedule-filter, .filter-actions, .dates) { margin-top: 8px; }
+body[data-hub="true"] .schedule-filter { display: inline-flex; gap: 6px; padding: 0; background: transparent; }
+body[data-hub="true"] .schedule-filter button {
+  min-height: 32px; padding: 0 12px; border: 1px solid #e2e2e2; border-radius: 999px;
+  background: #ffffff; color: #6b6b6b; font-size: .8rem; font-weight: 600;
+}
+body[data-hub="true"] .schedule-filter button[aria-pressed="true"] { background: #191919; border-color: #191919; color: #ffffff; }
+body[data-hub="true"] :is(.filters > .quiet, .filter-actions .quiet, .filter-reset, .filter-actions button) {
+  min-height: 32px; padding: 0 12px; border: 1px solid #e2e2e2; border-radius: 999px;
+  background: #ffffff; color: #6b6b6b; font-size: .78rem; font-weight: 600;
+}
+body[data-hub="true"] .filter-actions { display: flex; align-items: center; gap: 8px; }
+body[data-hub="true"] .results-heading { margin: 12px 0 4px; }
+body[data-hub="true"] :is(.card h3, .shop-card h3) { margin: 2px 0 4px; }
+body[data-hub="true"] .card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html[data-night="1"] body[data-hub="true"] .schedule-filter button,
+html[data-night="1"] body[data-hub="true"] :is(.filters > .quiet, .filter-actions button) {
+  border-color: #2f2f2f; background: #0f0f0f; color: #c9c9c9;
+}
+html[data-night="1"] body[data-hub="true"] .schedule-filter button[aria-pressed="true"] { background: #f2f2f2; border-color: #f2f2f2; color: #111111; }
+
+/* 필터 라벨은 숨기고 선택값만 남긴다(당근식 납작한 필터 줄) */
+body[data-hub="true"] .filters :is(.options, .select-row) > label,
+body[data-hub="true"] .filter-fields > label {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+}
+body[data-hub="true"] .filters :is(.options, .select-row) > label > :is(select, input),
+body[data-hub="true"] .filter-fields > label > :is(select, input) {
+  font-size: .8rem !important;
+  color: #191919 !important;
+  margin-top: 0 !important;
+}
+html[data-night="1"] body[data-hub="true"] .filters :is(.options, .select-row) > label > :is(select, input),
+html[data-night="1"] body[data-hub="true"] .filter-fields > label > :is(select, input) { color: #f2f2f2 !important; }
+
+/* 상단 메뉴 줄은 칩만 보이게 (배경 바 없음) */
+body[data-hub="true"] .top-inner nav { background: transparent !important; padding: 0 !important; }
+
+/* 좁은 화면: 업소 수 + 정렬 줄이 한 줄에 들어가게 */
+body[data-hub="true"] .results-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+body[data-hub="true"] .results-head > div { min-width: 0; }
+body[data-hub="true"] #results-title { font-size: 1.3rem; white-space: nowrap; }
+body[data-hub="true"] .sort-label { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; white-space: nowrap; }
+body[data-hub="true"] .sort-label select { max-width: 132px; min-height: 32px; padding: 0 6px; font-size: .76rem; border-radius: 8px; }
+
+/* ══ 1.1.10 — 서브 탭 정렬 · 필터 잘림 · 포커스 테두리 · 보조 글자 대비 ══
+   (hub.css는 iframe의 원본 CSS 뒤에 붙으므로 여기 규칙이 마지막에 적용된다) */
+
+/* ① 서브 탭(업소 찾기/관심 업소/혜택 안내, 공공시설/물품 대여/생활편의 …)
+      원본 CSS의 space-between·flex:1을 덮어 왼쪽 정렬 + 균일 간격으로 */
+body[data-hub="true"] .top-inner nav {
+  justify-content: flex-start !important;
+  gap: 8px;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+body[data-hub="true"] .nav-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid #e2e2e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4a4a4a;
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+}
+body[data-hub="true"] .nav-btn.active { background: #191919; border-color: #191919; color: #ffffff; font-weight: 700; }
+body[data-hub="true"] #saved-count { background: #f0f0f0; color: #4a4a4a; }
+
+/* ② 필터 3개가 한 줄에 잘리지 않고 들어가도록 — 균등 3열 */
+body[data-hub="true"] .filter-fields,
+body[data-hub="true"] :is(.options, .select-row) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 6px;
+  overflow: visible !important;
+  margin-top: 8px;
+  align-items: center;
+}
+body[data-hub="true"] .filter-fields > label,
+body[data-hub="true"] :is(.options, .select-row) > label {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0;
+  line-height: 0;
+}
+body[data-hub="true"] .filter-fields .field { display: block; gap: 0; min-width: 0; }
+
+/* ③ 필터(select) 디자인 — 당근풍 납작한 알약 + 직접 그린 화살표, 포커스 테두리 없음 */
+body[data-hub="true"] :is(.filter-fields, .select-row, .options, .filters) select,
+body[data-hub="true"] .filter-fields .field select,
+body[data-hub="true"] .select-label select,
+body[data-hub="true"] .region-picker summary {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 26px 0 12px;
+  border: 1px solid #ececec;
+  border-radius: 12px;
+  background-color: #f6f6f6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23555c66' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px 14px;
+  color: #191919;
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  text-overflow: ellipsis;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* 착한가격 select는 <label class="field"> 안에 있어 원본의 width:100%·34px 패딩을 이어받는다 */
+body[data-hub="true"] .filter-fields .field select { border-radius: 999px; padding: 0 26px 0 13px; }
+body[data-hub="true"] .filter-fields .field select:disabled { color: #7b828c; background-color: #f1f1f1; }
+/* 브라우저 기본 포커스 아웃라인(두꺼운 검은 둥근 테두리) 완전 제거 */
+body[data-hub="true"] :is(select, input, button, a, summary):focus,
+body[data-hub="true"] :is(select, input, button, a, summary):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+body[data-hub="true"] select:focus,
+body[data-hub="true"] select:focus-visible { background-color: #eeeeee; border-color: #e0e0e0; }
+body[data-hub="true"] .choice-menu :is(button, .choice-options button):focus,
+body[data-hub="true"] .choice-menu :is(button, .choice-options button):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+body[data-hub="true"] :is(.nav-btn, .detail-link, .card button, .more, .secondary, .quiet):focus-visible {
+  outline: 2px solid #c9ced6 !important;
+  outline-offset: 2px;
+}
+
+/* ④ 회색 보조 글자 대비 강화 — 주소·설명·날짜·기준 안내·항목 라벨 */
+body[data-hub="true"] {
+  --muted: #545b66;
+}
+body[data-hub="true"] :is(
+  .address, .location, .muted, .minor, .menu-range, .menu-list li, .menu-heading > span,
+  .section-caption, .data-note, .data-note p, #status, .source-small, .filter-help, .filter-help strong,
+  .event-description, .event-date, .event-venue, .event-host, .host, .payment-basis, .provider,
+  .details dt, .program-facts dt, .amenity-facts dt, .facts dt, .schedule-dates,
+  .category-badge, .badge, .program-label, .support-deadline, .amenity-badge, .event-fee,
+  .compare-check, .pagination, .results-head .section-caption, .footer-brand,
+  .region-caption, .empty p, .loading, .no-menu, .filter-fields .field, .select-label, .sort-label,
+  label, .notice, .source-list dt, .modal-intro
+) { color: #545b66; }
+body[data-hub="true"] :is(.data-note, .section-caption, .source-small, .filter-help) { font-weight: 500; }
+
+html[data-night="1"] body[data-hub="true"] {
+  --muted: #b8bec9;
+}
+html[data-night="1"] body[data-hub="true"] .nav-btn { border-color: #2f2f2f; background: #0f0f0f; color: #c9c9c9; }
+html[data-night="1"] body[data-hub="true"] .nav-btn.active { background: #f2f2f2; border-color: #f2f2f2; color: #111111; }
+html[data-night="1"] body[data-hub="true"] #saved-count { background: #232323; color: #d6d6d6; }
+html[data-night="1"] body[data-hub="true"] :is(.filter-fields, .select-row, .options, .filters) select,
+html[data-night="1"] body[data-hub="true"] .filter-fields .field select,
+html[data-night="1"] body[data-hub="true"] .select-label select,
+html[data-night="1"] body[data-hub="true"] .region-picker summary {
+  border-color: #2b2b2b;
+  background-color: #1c1c1c;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23b8bec9' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* 원본 다크 규칙이 background 셔플릿으로 size/position까지 되돌리므로 여기서 다시 못박는다 */
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px 14px;
+  color: #f2f2f2;
+}
+html[data-night="1"] body[data-hub="true"] select:focus,
+html[data-night="1"] body[data-hub="true"] select:focus-visible { background-color: #262626; border-color: #363636; }
+html[data-night="1"] body[data-hub="true"] :is(
+  .address, .location, .muted, .minor, .menu-range, .menu-list li, .menu-heading > span,
+  .section-caption, .data-note, .data-note p, #status, .source-small, .filter-help, .filter-help strong,
+  .event-description, .event-date, .event-venue, .event-host, .host, .payment-basis, .provider,
+  .details dt, .program-facts dt, .amenity-facts dt, .facts dt, .schedule-dates,
+  .category-badge, .badge, .program-label, .support-deadline, .amenity-badge, .event-fee,
+  .compare-check, .pagination, .results-head .section-caption,
+  .region-caption, .empty p, .loading, .no-menu, .filter-fields .field, .select-label, .sort-label,
+  label, .notice, .source-list dt, .modal-intro
+) { color: #b8bec9; }
+
+/* ⑤ 외부 링크 화살표 — 텍스트 ↗ 대신 인라인 SVG(arrow-up-right) */
+body[data-hub="true"] :is(.map-links, .card-actions, .card-links, .provider-links) a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+body[data-hub="true"] .ext-icon {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .8;
+}
+
+/* ⑥ 카드 액션 칩(전화·홈페이지·지도) — 당근풍으로 납작하게, 두 개씩 안정적으로 줄바꿈 */
+body[data-hub="true"] :is(.card-actions a, .card-links a, .map-links a, .provider-links a, .link-button) {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: #f5f5f5;
+  color: #3f4650;
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 30px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+html[data-night="1"] body[data-hub="true"] :is(.card-actions a, .card-links a, .map-links a, .provider-links a, .link-button) {
+  background: #1f1f1f;
+  color: #e2e6ec;
+}
+
+/* ⑦ 카드 제목 버튼(상세 보기 트리거)은 글자만 — 1.1.9의 `.card button` 칩 배경을 되돌린다 */
+body[data-hub="true"] :is(.card h3 button, .card .title-button, .card > button:not(.detail-button), .shop-card h3 button, .title-button) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  line-height: inherit;
+  text-align: left;
+  white-space: normal;
+}
+html[data-night="1"] body[data-hub="true"] :is(.card h3 button, .card .title-button, .card > button, .shop-card h3 button, .title-button) {
+  background: transparent !important;
+  color: #f2f2f2;
+}
+
+/* ══ 1.1.11 — 카드 '상세보기' 버튼 · 상세 모달 정리 · 화살표 강조 ═════════════ */
+/* 카드 액션 줄: 버튼 사이를 넉넉히 */
+body[data-hub="true"] :is(.card-actions, .card-links, .provider-links) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* '상세보기' = 카드의 주 동작 → 검정(다크 흰색) 알약, 나머지보다 굵게 */
+body[data-hub="true"] :is(.detail-button, .card-actions button.detail-button, .card-links button.detail-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #191919 !important;
+  border-radius: 999px !important;
+  background: #191919 !important;
+  color: #ffffff !important;
+  font-size: .8rem !important;
+  font-weight: 800 !important;
+  line-height: 32px !important;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+html[data-night="1"] body[data-hub="true"] :is(.detail-button, .card-actions button.detail-button, .card-links button.detail-button) {
+  border-color: #f2f2f2 !important;
+  background: #f2f2f2 !important;
+  color: #111111 !important;
+}
+
+/* 외부로 나가는 버튼의 화살표(↗) */
+body[data-hub="true"] .ext-icon { width: 12px; height: 12px; stroke-width: 1.9; opacity: .95; }
+html[data-night="1"] body[data-hub="true"] .ext-icon { opacity: 1; }
+
+/* 상세 모달 안의 라벨/값 표 — 앱의 상세보기 시트와 같은 규칙 */
+body[data-hub="true"] :is(dialog, .modal) .detail-rows { display: grid; gap: 9px; margin: 14px 0 0; }
+body[data-hub="true"] :is(dialog, .modal) .detail-rows > div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+body[data-hub="true"] :is(dialog, .modal) .detail-rows dt {
+  padding-top: 1px;
+  color: #545b66;
+  font-size: .79rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+html[data-night="1"] body[data-hub="true"] :is(dialog, .modal) .detail-rows dt { color: #b8bec9; }
+body[data-hub="true"] :is(dialog, .modal) .detail-rows dd {
+  margin: 0;
+  color: #191919;
+  font-size: .86rem;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+html[data-night="1"] body[data-hub="true"] :is(dialog, .modal) .detail-rows dd { color: #f2f2f2; }
+body[data-hub="true"] :is(dialog, .modal) .detail-copy {
+  margin: 14px 0 0;
+  color: #3f4650;
+  font-size: .85rem;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+html[data-night="1"] body[data-hub="true"] :is(dialog, .modal) .detail-copy { color: #cfd4dc; }
+
+/* ══ 1.1.13 — 모바일에서도 필터 라벨(선택 칸 이름)을 보이게 되살린다 ══
+   위 규칙들이 라벨을 font-size:0 · color:transparent 로 숨겨 폰에서 '전체 ▼' 같은 값만 보였다. */
+body[data-hub="true"] .filters :is(.options, .select-row) > label,
+body[data-hub="true"] .filter-fields > label,
+body[data-hub="true"] .filter-fields .field {
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0;
+  font-size: .72rem !important;
+  line-height: 1.3 !important;
+  font-weight: 600 !important;
+  color: #6b6b6b !important;
+}
+body[data-hub="true"] .filters .search {
+  display: grid !important;
+  gap: 4px !important;
+  font-size: .72rem !important;
+  line-height: 1.3 !important;
+  font-weight: 600 !important;
+  color: #6b6b6b !important;
+}
+body[data-hub="true"] .filters .search input { font-size: .9rem !important; color: #191919 !important; }
+html[data-night="1"] body[data-hub="true"] .filters :is(.options, .select-row) > label,
+html[data-night="1"] body[data-hub="true"] .filter-fields > label,
+html[data-night="1"] body[data-hub="true"] .filters .search { color: #9c9c9c !important; }

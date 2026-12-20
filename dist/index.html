@@ -1,67 +1,150 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123c35">
-  <meta name="description" content="공식 공개자료로 전국 착한가격업소의 메뉴와 가격을 비교하세요. 지역, 예산, 관심 업소를 한곳에서.">
-  <title>알뜰지도 - 우리동네 착한가격업소 찾기</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="착한가격업소, 공공시설, 행사·강좌, 지원사업, 주변 편의시설까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="goodprice/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="goodprice/icon-192.png">
+  <link rel="canonical" href="https://gonggongmoa-kr.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="공공모아">
+  <meta property="og:title" content="공공모아">
+  <meta property="og:description" content="착한가격업소, 공공시설, 행사·강좌, 지원사업, 주변 편의시설까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
+  <meta property="og:url" content="https://gonggongmoa-kr.pages.dev/">
+  <meta property="og:image" content="https://gonggongmoa-kr.pages.dev/goodprice/icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <script>
+  (function () {
+    var root = document.documentElement;
+    var query = /(?:^|[?&])night=1(?:&|$)/.test(location.search);
+    var bridge = window.GonggongmoaTheme;
+    var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    function forced() { return query || Boolean(bridge && bridge.isNight && bridge.isNight()); }
+    function setNight(on) {
+      if (on) root.setAttribute('data-night', '1'); else root.removeAttribute('data-night');
+      for (var frame of document.querySelectorAll('iframe')) {
+        try {
+          var doc = frame.contentDocument; if (!doc) continue;
+          if (on) doc.documentElement.setAttribute('data-night', '1');
+          else doc.documentElement.removeAttribute('data-night');
+        } catch (error) {}
+      }
+    }
+    // 사용자가 헤더 메뉴에서 고른 테마(localStorage)가 시스템 설정보다 우선한다.
+    var stored = null;
+    try { stored = localStorage.getItem('gonggongmoa:night'); } catch (error) {}
+    setNight(stored !== null ? stored === '1' : (forced() || Boolean(media && media.matches)));
+    window.gonggongmoaNight = function () { return root.getAttribute('data-night') === '1'; };
+    window.gonggongmoaSetNight = function (on) {
+      setNight(Boolean(on));
+      try { localStorage.setItem('gonggongmoa:night', on ? '1' : '0'); } catch (error) {}
+    };
+    if (media && media.addEventListener) {
+      media.addEventListener('change', function (event) {
+        if (forced()) return;
+        try { if (localStorage.getItem('gonggongmoa:night') !== null) return; } catch (error) {}
+        setNight(event.matches);
+      });
+    }
+  })();
+  // 1.1.9 — 콜드 스타트 판별: 앱을 완전히 껐다 켜면 sessionStorage가 비어 있다.
+  //  (1) GPS '내 위치' 기록은 앱을 다시 켤 때 남지 않도록 지운다. (2) 인트로는 이때만 보여 준다.
+  (function () {
+    var cold = true;
+    try {
+      cold = !sessionStorage.getItem('gonggongmoa:session');
+      sessionStorage.setItem('gonggongmoa:session', '1');
+    } catch (error) { cold = true; }
+    window.gonggongmoaColdStart = cold;
+    if (!cold) return;
+    document.documentElement.classList.add('booting');
+    try { localStorage.removeItem('gonggongmoa:place'); } catch (error) {}
+  })();
+  </script>
+  <title>공공모아</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="benefits.css">
-  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="karrot.css">
+  <link rel="stylesheet" href="buttons.css">
+  <script src="select-menus.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#results">검색 결과로 이동</a>
-  <header class="topbar"><div class="top-inner">
-    <a class="brand" href="./" aria-label="알뜰지도 홈"><span class="brand-icon" aria-hidden="true"></span>알뜰지도</a>
-    <nav aria-label="주요 메뉴"><button id="browse" class="nav-btn active" type="button">업소 찾기</button><button id="saved" class="nav-btn" type="button" aria-pressed="false">관심 업소 <span id="saved-count">0</span></button><button id="benefits-nav" class="nav-btn" type="button" aria-pressed="false">혜택 안내</button></nav>
-  </div></header>
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title"><span>우리 동네</span> 착한가격업소 찾기</h1>
-        <p class="hero-text">먹고 싶은 메뉴와 예산으로 찾고, 지역화폐·온누리 사용처도 확인하세요.</p>
+  <div id="intro" aria-hidden="true">
+    <div class="intro-mark">
+      <div class="intro-symbol"><i class="intro-arch"></i><i class="intro-flag"></i></div>
+      <div class="intro-name"><b>공공모아</b><i>.</i></div>
+    </div>
+  </div>
+  <header class="app-header">
+    <div class="top">
+      <div class="top-left">
+        <button class="region-pick" id="regionPick" type="button" aria-haspopup="dialog" title="지역 선택">
+          <span class="region-name" id="regionName">전국</span>
+          <svg class="region-caret" viewBox="0 0 12 8" aria-hidden="true" focusable="false"><path d="M1.4 1.8 6 6.2l4.6-4.4"/></svg>
+        </button>
+        <button class="icon-btn locate-btn" id="btnLocate" type="button" aria-label="내 위치로 찾기" title="내 위치로 찾기">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21.05c-.33 0-.65-.12-.9-.36C9.45 19.14 5 14.62 5 9.72a7 7 0 1 1 14 0c0 4.9-4.45 9.42-6.1 10.97-.25.24-.57.36-.9.36Z"/><circle cx="12" cy="9.7" r="2.85"/></svg>
+        </button>
       </div>
-      <div class="hero-pattern" aria-hidden="true"><span class="hero-token">₩</span></div>
-    </section>
-    <section id="search-section" class="search-area" aria-label="업소 검색과 필터">
-      <form id="search-form" role="search"><label for="query" class="sr-only">업소명, 메뉴, 주소 검색</label><span aria-hidden="true" class="search-icon"></span><input id="query" type="search" placeholder="메뉴·업소명·동네 검색" autocomplete="off" maxlength="100"><button class="primary" type="submit">검색</button></form>
-      <div class="filter-row">
-        <details id="region-picker" class="region-picker"><summary>지역 선택 <span id="region-count">전국</span></summary><div class="region-popover"><div class="popover-heading"><strong>여러 지역을 함께 비교</strong><button id="clear-regions" type="button" class="text-button">전국 선택</button></div><div id="region-options" class="region-options"></div></div></details>
-        <label class="select-label"><span>시·군·구</span><select id="district" disabled><option value="">전체</option></select></label>
-        <label class="select-label"><span>업종</span><select id="category"><option value="">전체 업종</option></select></label>
-        <label class="select-label"><span>메뉴 예산</span><select id="budget"><option value="">제한 없음</option><option value="5000">5,000원 이하</option><option value="7000">7,000원 이하</option><option value="10000">10,000원 이하</option><option value="15000">15,000원 이하</option><option value="20000">20,000원 이하</option></select></label>
-        <button id="reset" class="text-button reset" type="button">필터 초기화</button>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnSearch" type="button" aria-label="검색" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4.4 4.4"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSaved" type="button" aria-label="관심 목록" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.2s-7.4-4.5-7.4-9.4a3.9 3.9 0 0 1 7.4-1.6 3.9 3.9 0 0 1 7.4 1.6c0 4.9-7.4 9.4-7.4 9.4Z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnMenu" type="button" aria-label="메뉴" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
       </div>
-      <div id="selected-regions" class="selected-regions" aria-label="선택한 지역"></div>
-      <p class="filter-help">메뉴를 검색하고 예산을 선택하면, <strong>해당 메뉴의 가격</strong>을 기준으로 찾습니다.</p>
-    </section>
-    <section id="benefit-section" class="benefit-section" aria-labelledby="benefit-title" hidden>
-      <div class="benefit-intro"><div><p class="eyebrow">내 조건으로 모아보기</p><h2 id="benefit-title">지역·결제 혜택</h2><p class="source-small">카드·지역 행사와 상품권 혜택을 확인하세요.</p></div><button id="open-preferences" class="primary" type="button">관심 설정</button></div>
-      <div class="preference-summary"><span>내 관심 조건</span><p id="preference-summary">미설정 · 전체 후보 표시</p></div>
-      <p id="benefit-feedback" class="source-small" role="status"></p>
-      <div class="benefit-toolbar"><div class="benefit-tabs" role="group" aria-label="혜택 목록 범위"><button type="button" data-mode="mine" class="active" aria-pressed="true">내 관심 후보</button><button type="button" data-mode="deadline" aria-pressed="false">7일 내 예정 마감 <span id="deadline-total">0</span></button><button type="button" data-mode="all" aria-pressed="false">전체 안내</button><button type="button" data-mode="ended" aria-pressed="false">내 관심 종료</button></div></div>
-      <p id="benefit-filter-note" class="source-small"></p><div id="benefit-source-warning" class="health" role="status" hidden></div>
-      <div class="benefit-list-heading"><h3>혜택 안내 <span id="benefit-total">0</span>건</h3></div>
-      <div id="benefit-cards" class="benefit-cards" aria-live="polite"><p class="loading">공식 공지 안내를 불러오고 있습니다.</p></div>
-    </section>
-    <div id="health" class="health" role="status" hidden></div>
-    <section id="results" class="results" aria-labelledby="results-title" tabindex="-1">
-      <div class="results-head"><div><p class="section-caption" id="view-caption">전국의 좋은 가격을 모았습니다</p><h2 id="results-title">업소 <span id="result-count">—</span>곳</h2></div><label class="sort-label" for="sort">정렬 <select id="sort"><option value="name">지역·이름순</option><option value="price-asc">해당 메뉴 낮은 가격순</option><option value="price-desc">해당 메뉴 높은 가격순</option></select></label></div>
-      <div class="data-note"><span aria-hidden="true">ⓘ</span><p>방문 전 현재 가격과 영업 여부를 확인해 주세요.</p></div>
-      <div id="cards" class="cards" aria-live="polite" aria-busy="true"><p class="loading">공식 데이터를 불러오고 있습니다.</p></div>
-      <div class="pagination" id="pagination" hidden><button id="prev" type="button" class="secondary">이전</button><span id="page-info"></span><button id="next" type="button" class="secondary">다음</button></div>
-    </section>
-  </main>
-  <footer><div><a class="footer-brand" href="./">알뜰지도</a><p><a href="privacy.html">앱 정보·개인정보 처리방침</a></p></div></footer>
-  <aside id="compare-bar" class="compare-bar" aria-label="선택한 업소 비교" hidden><div><strong id="compare-count">0곳 선택</strong><span id="compare-names"></span></div><button id="clear-compare" class="text-button" type="button">비우기</button><button id="open-compare" class="primary" type="button">가격 비교</button></aside>
-  <dialog id="modal"><div class="modal-top"><span class="eyebrow">알뜰지도</span><button id="close-modal" class="icon-button" type="button" aria-label="닫기">×</button></div><div id="modal-content"></div></dialog>
-  <dialog id="preferences-dialog"><div class="modal-top"><span class="eyebrow">관심 조건</span><button id="close-preferences" class="icon-button" type="button" aria-label="관심 설정 닫기">×</button></div><h2>내가 챙길 혜택 설정</h2><p class="modal-intro">선택한 지역 또는 관심 업소의 지역에 관련된 공지를 모읍니다. 결제수단을 선택하면 관련 후보를 더 좁힙니다. 아무것도 선택하지 않으면 제한하지 않습니다.</p><form id="preferences-form"><fieldset><legend>관심 지역 · 여러 곳 선택 가능</legend><div id="preference-regions" class="preference-options"></div></fieldset><fieldset><legend>보유하거나 이용할 결제수단</legend><label class="payment-option-search">결제수단 찾기<input id="payment-option-query" type="search" placeholder="지역화폐·카드 이름 검색" maxlength="100"></label><div id="preference-payments" class="preference-options payment-options-scroll"></div></fieldset><p class="notice">지역을 선택하면 해당 지역화폐를 보여줍니다. 결제수단 선택은 관련 안내를 찾는 조건이며 업소 가맹이나 개인 혜택을 보장하지 않습니다.</p><div class="modal-actions"><button class="primary" type="submit">설정 저장</button><button id="clear-preferences" class="secondary" type="button">선택 비우기</button></div></form></dialog>
-  <dialog id="benefit-dialog"><div class="modal-top"><span class="eyebrow">혜택 안내</span><button id="close-benefit-dialog" class="icon-button" type="button" aria-label="혜택 안내 닫기">×</button></div><div id="benefit-dialog-content"></div></dialog>
-  <div id="toast" class="toast" role="status" hidden></div>
-  <script type="module" src="app.js"></script>
+    </div>
+    <nav class="tab-chips" id="tabChips" aria-label="공공정보 카테고리">
+      <button type="button" data-panel="home">전체</button>
+      <button type="button" data-panel="events">행사</button>
+      <button type="button" data-panel="spaces">시설</button>
+      <button type="button" data-panel="shops">착한가격</button>
+      <button type="button" data-panel="classes">강좌</button>
+      <button type="button" data-panel="support">지원사업</button>
+      <button type="button" data-panel="convenience">주변편의</button>
+    </nav>
+  </header>
+  <main id="view"></main>
+  <nav class="mobile-nav" aria-label="빠른 이동">
+    <button type="button" data-panel="home"><span aria-hidden="true">⌂</span>홈</button>
+    <button type="button" data-panel="events"><span aria-hidden="true"></span>행사·강좌</button>
+    <button type="button" data-panel="spaces"><span aria-hidden="true"></span>생활시설</button>
+    <button type="button" data-panel="shops"><span aria-hidden="true"></span>착한가격</button>
+    <button type="button" data-panel="support"><span aria-hidden="true"></span>지원사업</button>
+  </nav>
+  <script>
+  (function () {
+    var intro = document.getElementById('intro');
+    if (!intro || !window.gonggongmoaColdStart) return;
+    function dismiss() {
+      intro.classList.add('is-leaving');
+      setTimeout(function () {
+        intro.hidden = true;
+        document.documentElement.classList.remove('booting');
+      }, 360);
+    }
+    // 로고 모션(약 0.9초) 뒤에 메인 화면으로 넘긴다. 준비가 늦으면 최대 2.4초까지 기다린다.
+    setTimeout(dismiss, 980);
+    setTimeout(function () { if (!intro.hidden) dismiss(); }, 2400);
+  })();
+  // 웹(GitHub Pages·Cloudflare Pages)에서만 서비스 워커를 등록한다. 앱(appassets.androidplatform.net)은 번들 자산을 그대로 쓴다.
+  (function () {
+    if (location.protocol !== 'https:' || location.hostname === 'appassets.androidplatform.net') return;
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  })();
+  </script>
 </body>
 </html>

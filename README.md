@@ -1,6 +1,25 @@
-# 알뜰지도
+# 공공모아
 
-전국 착한가격업소의 메뉴·가격을 비교하는 모바일 웹앱입니다. 실제 공식 CSV를 사용합니다. 지도·민간 플랫폼의 자료를 복제하지 않습니다.
+우리 동네 공공정보를 한곳에서 찾아보는 모바일 웹앱입니다. 전국 착한가격업소(`착한가격`), 공공시설(`동네공간`), 행사·강좌(`행사마당`), 지원사업, 주변 편의시설을 모아 보여 줍니다. 실제 공식 공개자료를 사용하며 지도·민간 플랫폼의 자료를 복제하지 않습니다.
+
+- 프로덕션 웹: https://gonggongmoa-kr.pages.dev/ (Cloudflare Pages `gonggongmoa-kr`)
+- GitHub Pages(구 주소 유지): https://arista-network.github.io/alttul-dongne/
+- Android 앱 패키지: `io.github.aristanetwork.alttuljido` (Google Play 정책상 변경하지 않음)
+
+## 배포본 구조 (`dist/`)
+
+`.github/workflows/pages.yml`이 `main`의 `dist/`를 GitHub Pages로 배포합니다. Cloudflare Pages에는 같은 빌드를 직접 업로드합니다.
+
+- `dist/index.html` — 공공모아 허브(전체·행사·시설·착한가격·강좌·지원사업·주변편의)
+- `dist/goodprice/` — 착한가격(착한가격업소·지역화폐·온누리 사용처)
+- `dist/public-facilities/` — 동네공간(공공시설·물품 대여)
+- `dist/local-events/` — 행사마당(지역 행사·축제)
+- `dist/api/energy-directory` — 정적 웹용 에너지바우처 가맹점 공개 표본(앱은 네이티브 조회를 사용)
+- `dist/manifest.json`, `dist/sw.js` — 웹 앱 매니페스트·서비스 워커(캐시 `gonggongmoa-v1`)
+
+---
+
+아래는 착한가격 앱 초기 버전(구 `goodprice-pocket`)의 수집·검증 스크립트와 테스트 설명입니다. `scripts/`·`config/`·`tests/`·`android/`는 이력용으로 남아 있습니다.
 
 ## 실행
 

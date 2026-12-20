@@ -1,0 +1,72 @@
+[
+  {
+    "name": "[흥선동 자치민원과]생활공구_바이스 플라이어",
+    "region": "경기",
+    "address": "경기도 의정부시 흥선로 20 1층 민원실",
+    "category": "생활공구",
+    "operator": "경기도 의정부시 흥선동 자치민원과",
+    "fee": "무료",
+    "method": "온라인 직접 예약",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=HE11O4845342"
+  },
+  {
+    "name": "캠핑용 텐트4인용(20221041)",
+    "region": "광주",
+    "address": "전남광주통합특별시 남구 봉선로 1 (봉선동) 별관 1층",
+    "category": "캠핑·레저",
+    "operator": "전남광주통합특별시 남구",
+    "fee": "기본요금 2,500원",
+    "method": "",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=DG11J3109343"
+  },
+  {
+    "name": "휠체어",
+    "region": "부산",
+    "address": "부산 동래구 안연로110번길 9 (안락동) 안락1동행정복지센터",
+    "category": "생활용품",
+    "operator": "부산광역시 동래구 안락1동",
+    "fee": "무료",
+    "method": "",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=CI08N4534775"
+  },
+  {
+    "name": "휠체어",
+    "region": "서울",
+    "address": "서울 강동구 아리수로93길 9-14 (강일동) 1층 복지팀 3번 창구",
+    "category": "기타",
+    "operator": "서울특별시 강동구 강일동",
+    "fee": "무료",
+    "method": "온라인 직접 예약",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=CI03Q1637003"
+  },
+  {
+    "name": "휠체어",
+    "region": "경남",
+    "address": "경남 창원시 마산회원구 내서읍 중리상곡로 65 내서읍행정복지센터",
+    "category": "기타 교통수단",
+    "operator": "경상남도 창원시",
+    "fee": "무료",
+    "method": "",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=CE31Q1113522"
+  },
+  {
+    "name": "휠체어",
+    "region": "서울",
+    "address": "서울 중구 다산로36길 100 (신당동) 2층",
+    "category": "기타",
+    "operator": "서울특별시 중구 동화동",
+    "fee": "기본요금 2,000원",
+    "method": "",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=CJ07P3434790"
+  },
+  {
+    "name": "리본(Reborn) 자원나눔함",
+    "region": "대전",
+    "address": "대전 서구 대덕대로 147 (갈마동) 정문입구",
+    "category": "기타 공구.기계.기기",
+    "operator": "대전광역시 서구 갈마2동",
+    "fee": "무료",
+    "method": "",
+    "url": "https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=DI22J3357859"
+  }
+]

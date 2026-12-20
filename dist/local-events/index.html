@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+  (function () {
+    var root = document.documentElement, night = false, host = null;
+    try { if (window.parent && window.parent !== window) host = window.parent.document.documentElement; } catch (error) {}
+    if (host && host.getAttribute('data-night') === '1') night = true;
+    else {
+      var bridge = window.GonggongmoaTheme;
+      night = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        || Boolean(bridge && bridge.isNight && bridge.isNight())
+        || /(?:^|[?&])night=1(?:&|$)/.test(location.search);
+    }
+    if (night) root.setAttribute('data-night', '1');
+  })();
+  </script>
+  <meta name="theme-color" content="#303030">
+  <meta name="description" content="전국의 축제와 공연·행사를 지역, 날짜, 이용료로 찾아보세요.">
+  <title>행사마당 - 전국 축제·공연·행사 찾기</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../buttons.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <script>if (new URLSearchParams(location.search).get("hub") === "1") document.body.dataset.hub = "true";</script>
+  <header class="wrap"><a class="brand" href="./"><span aria-hidden="true">✦</span> 행사마당</a></header>
+  <main class="wrap">
+    <section class="hero"><div><h1>행사마당</h1><p>지역 축제, 공연, 문화행사를 찾아보세요.</p></div></section>
+    <form id="filters" class="filters">
+      <label class="search">행사 검색<input name="query" type="search" placeholder="행사명, 장소, 주소" autocomplete="off"></label>
+      <div class="options">
+        <label>시·도<select name="region"><option value="">전국</option></select></label>
+        <label>시·군·구<select name="district" disabled><option value="">시·도를 먼저 선택</option></select></label>
+        <label>행사 유형<select name="category"><option value="">전체</option><option>축제</option><option>공연·행사</option></select></label>
+        <label>이용료<select name="cost"><option value="">전체</option><option value="free">무료</option><option value="paid">유료</option></select></label>
+        <label>기간<select name="period"><option value="any">제한 없음</option><option value="month">오늘부터 30일</option><option value="custom">날짜 선택</option></select></label>
+      </div>
+      <p class="filter-note" id="region-note">시·도를 고르면 시·군·구를 선택할 수 있어요.</p>
+      <div id="dates" class="dates" hidden><label>시작일<input name="from" type="date"></label><label>종료일<input name="to" type="date"></label></div>
+      <button type="reset" class="quiet">필터 초기화</button>
+    </form>
+    <section aria-labelledby="results-title">
+      <div class="schedule-filter" role="group" aria-label="행사 진행 상태">
+        <button type="button" data-stage="current" aria-pressed="true">진행 중</button>
+        <button type="button" data-stage="future" aria-pressed="false">예정</button>
+      </div>
+      <div class="results-heading"><h2 id="results-title">진행 중인 행사</h2><p id="status" role="status">공식 행사 자료를 불러오는 중입니다.</p></div>
+      <div id="results" class="cards"></div>
+      <button id="more" type="button" class="quiet more" hidden>행사 더 보기</button>
+    </section>
+    <footer>일정과 입장 조건은 방문 전 공식 안내에서 확인하세요.</footer>
+  </main>
+  <dialog id="detail" aria-labelledby="event-title"><form method="dialog"><button class="quiet" aria-label="행사 상세 닫기">닫기</button></form><div id="event"></div></dialog>
+</body>
+</html>

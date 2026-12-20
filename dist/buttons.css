@@ -1,0 +1,55 @@
+/* ══ 1.1.11 — 카드 액션 버튼 규격 통일 (상세보기 · 외부 링크 · 전화) ══════════════
+   카드 하단의 `상세보기`(button)와 `공고문 상세 ↗`·`고용24에서 수강 신청 ↗`·
+   `카카오맵 ↗`·`전화`(a)가 카드마다 높이·패딩·글자 크기·줄바꿈이 달라 보이던 문제를
+   이 파일 한 곳에서 잡는다. 앱 본문(index.html)과 임베드 화면(행사마당·동네공간)이
+   모두 이 파일을 불러오고, 임베드에서는 hub.css 다음에 들어간다.
+   · 상자: 높이 38px 고정 · 좌우 패딩 14px · 테두리 1px 포함(border-box)
+   · 글자: 12.8px/700 · 한 줄 고정(nowrap) · 가운데 정렬
+   · 모양: 알약(999px) — 5×9px 사각 칩 / 30px / 34px / 42px 혼재를 없앤다
+   색·배경은 각 화면의 테마(--k-*, --line, data-hub)를 그대로 쓴다. */
+
+/* ① 버튼 줄: 한 줄에 여러 개, 가운데 정렬, 8px 간격 */
+:is(.provider-links, .card-actions, .card-links, .map-links, .detail-actions, .links) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ② 버튼 하나하나의 상자 — 실제 높이가 모두 38px 로 같아진다 */
+:is(.provider-links, .card-actions, .card-links, .map-links, .detail-actions, .links) > :is(a, button),
+.card-actions a, .card-links a, .provider-links a, .map-links a,
+.card-actions button, .card-links button, .provider-links button,
+.card-links > .link-button, .links > .link-button, .booking .link-button, .detail-actions .link-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: var(--k-line-strong, var(--line, #dedede)) !important;
+  border-radius: 999px !important;
+  font-size: .8rem !important;
+  font-weight: 700;
+  line-height: 1.2 !important;
+  letter-spacing: -.01em;
+  white-space: nowrap !important;
+  text-align: center;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+/* ③ '상세보기' 알약은 테두리도 같은 잉크색(다크는 각 CSS의 규칙이 이어받는다) */
+a.detail-button, button.detail-button {
+  border-color: var(--k-ink, var(--ink, #191919)) !important;
+}
+
+/* ④ 화살표(↗)는 상자 높이에 영향을 주지 않게 고정 */
+:is(.provider-links, .card-actions, .card-links, .map-links, .detail-actions, .links) svg.ext-icon,
+.card-links > .link-button svg.ext-icon { flex: 0 0 auto; }

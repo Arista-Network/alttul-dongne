@@ -1,0 +1,120 @@
+[
+ {
+  "name": "국민내일배움카드",
+  "category": "교육·취업",
+  "audience": "개인·가구",
+  "scope": "전국",
+  "agency": "고용노동부 · 고용24",
+  "summary": "직업훈련비를 지원합니다. 과정과 신청자 조건에 따라 자비부담금이 달라집니다.",
+  "eligibility": "구직자·재직자 등. 소득·재직·학업 상태에 따른 제외 요건은 공식 안내에서 확인하세요.",
+  "deadline": "카드 발급과 과정별 모집 일정은 별도",
+  "url": "https://www.work24.go.kr/hr/h/a/1100/selectIssuGudn.do",
+  "use": {
+   "key": "training",
+   "title": "어떤 기관·과정에서 쓸 수 있나요?",
+   "description": "같은 기관에서도 과정과 회차에 따라 지원 대상이나 자비부담금이 다를 수 있습니다. 고용24에서 지역과 국민내일배움카드 훈련 유형을 고른 후, 과정 상세의 훈련기관과 자비부담금을 확인하세요.",
+   "links": [
+    {
+     "label": "고용24 훈련기관·과정 검색",
+     "url": "https://www.work24.go.kr/hr/a/a/1100/trnnCrsInf.do"
+    }
+   ]
+  }
+ },
+ {
+  "name": "문화누리카드",
+  "category": "문화·체육",
+  "audience": "개인·가구",
+  "scope": "전국",
+  "agency": "한국문화예술위원회",
+  "summary": "문화예술·국내여행·체육활동에 사용할 수 있는 이용권입니다.",
+  "eligibility": "기초생활수급자·차상위계층 등 공식 발급 기준 충족자",
+  "deadline": "연도별 발급 기간 확인",
+  "url": "https://www.mnuri.kr/card/cardMain/cardIssue_step00.do",
+  "use": {
+   "key": "culture",
+   "title": "어디에서 카드로 결제할 수 있나요?",
+   "description": "지역과 분야로 등록된 서점·영화관·전시장·체육시설 등을 찾을 수 있습니다. 온라인 결제는 공식 온라인 가맹점 목록의 안내를 확인하세요.",
+   "links": [
+    {
+     "label": "문화누리카드 오프라인 가맹점 검색",
+     "url": "https://www.mnuri.kr/useOfCard/offlineMerchants.do"
+    },
+    {
+     "label": "문화누리카드 온라인 가맹점 검색",
+     "url": "https://www.mnuri.kr/useOfCard/onlineMerchants.do"
+    }
+   ]
+  }
+ },
+ {
+  "name": "스포츠강좌이용권",
+  "category": "문화·체육",
+  "audience": "개인·가구",
+  "scope": "전국",
+  "agency": "정부24 · 국민체육진흥공단",
+  "summary": "대상자가 등록 시설의 스포츠강좌를 이용할 수 있도록 수강료를 지원합니다.",
+  "eligibility": "기초생활수급자·차상위계층 등. 대상 연령과 선정 기준 확인이 필요합니다.",
+  "deadline": "거주지별 모집 일정 확인",
+  "url": "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13710000025",
+  "use": {
+   "key": "sports",
+   "title": "어느 체육시설의 강좌를 들을 수 있나요?",
+   "description": "지역·종목별로 등록 시설과 강좌를 확인할 수 있습니다. 같은 시설에서도 이용하려는 강좌가 조회되는지 확인하세요.",
+   "links": [
+    {
+     "label": "지역별 체육시설·강좌 검색",
+     "url": "https://svoucher.kspo.or.kr/course/memberFacilityList.do?menuNo=8&topMenuNo=1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "아이돌봄서비스",
+  "category": "가족·돌봄",
+  "audience": "개인·가구",
+  "scope": "전국",
+  "agency": "복지로",
+  "summary": "아이돌보미가 가정에 방문합니다. 정부지원 여부와 본인부담금은 가구 조건과 서비스 유형에 따라 달라집니다.",
+  "eligibility": "아동 연령, 양육 공백 및 정부지원 요건 확인 필요",
+  "deadline": "서비스 유형별 신청 방법 확인",
+  "url": "https://m.bokjiro.go.kr/ssis-tem/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=WLF00000024",
+  "use": {
+   "key": "childcare",
+   "title": "우리 지역 아이돌봄 제공기관은 어디인가요?",
+   "description": "거주지의 서비스 제공기관과 대표번호를 확인하세요. 가능한 방문 시간과 돌보미 연계 여부는 해당 기관에서 확인합니다.",
+   "links": [
+    {
+     "label": "아이돌봄서비스 지역별 센터 조회",
+     "url": "https://www.idolbom.go.kr/front/board/center"
+    }
+   ]
+  }
+ },
+ {
+  "name": "에너지바우처",
+  "category": "생활·복지",
+  "audience": "개인·가구",
+  "scope": "전국",
+  "agency": "복지로",
+  "summary": "대상 가구의 냉난방 에너지 비용을 바우처로 지원합니다.",
+  "eligibility": "소득 기준과 세대원 특성 기준을 모두 충족해야 합니다.",
+  "deadline": "해당 연도 신청 기간 확인",
+  "url": "https://bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=WLF00000072",
+  "use": {
+   "key": "energy",
+   "title": "에너지바우처는 어디에서 쓰나요?",
+   "description": "실물 국민행복카드는 등록 가맹점과 사용 방법을 확인하세요. 요금차감 방식은 이용 중인 에너지 요금 고지서에서 차감됩니다.",
+   "links": [
+    {
+     "label": "국민행복카드 실물카드 가맹점 검색",
+     "url": "https://www.energyv.or.kr/use/prvd_agen_list.do"
+    },
+    {
+     "label": "요금차감·실물카드 이용 안내",
+     "url": "https://www.energyv.or.kr/info/voucher_use.do"
+    }
+   ]
+  }
+ }
+]
