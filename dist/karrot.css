@@ -1954,3 +1954,176 @@ html:not([data-night="1"]) :is(button, a, summary):focus-visible {
   .gov24-card { padding: 13px 12px 14px; }
   .gov24-status { padding-inline: 12px; }
 }
+
+/* ══ 1.1.16 — 홈 미리보기: ⏰ 마감 임박 혜택 · 🎉 우리 동네 행사·강좌 ═══════════
+   카테고리·바로 찾기 아래에 3건씩만 간결하게 둔다. 라이트는 공공 블루 포인트,
+   다크(html[data-night="1"])는 위쪽 무채색 토큰을 그대로 쓴다. */
+.home .home-preview {
+  margin-top: 12px;
+  padding: 14px 14px 4px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 18px;
+  background: var(--k-surface);
+}
+.home .home-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+}
+.home .home-preview-head h2 {
+  margin: 0;
+  color: var(--k-ink);
+  font-size: .98rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+.home-preview-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 2px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--k-muted);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.home-preview-more:active { opacity: .6; }
+html:not([data-night="1"]) .home-preview-more { color: var(--k-accent-ink); }
+.home-preview-chev {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--k-muted);
+}
+.home-preview-more .home-preview-chev { width: 14px; height: 14px; margin-top: 0; color: inherit; }
+.home-preview-chev svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-preview-list { display: flex; flex-direction: column; }
+.home-preview-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 11px 0;
+  border: 0;
+  border-top: 1px solid var(--k-line);
+  background: transparent;
+  color: var(--k-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.home-preview-row:active { opacity: .65; }
+.home-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 50px;
+  min-height: 24px;
+  margin-top: 1px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+/* 다크 모드 기본값 — 무채색 */
+.home-preview-badge.urgent { background: var(--k-ink); color: var(--k-on-primary); }
+.home-preview-badge.soon { background: var(--k-fill-strong); color: var(--k-ink); }
+.home-preview-badge.calm { background: var(--k-fill); color: var(--k-sub); }
+/* 라이트 모드 — 공공 블루 포인트 */
+html:not([data-night="1"]) .home-preview-badge.urgent { background: var(--k-accent); color: #ffffff; }
+html:not([data-night="1"]) .home-preview-badge.soon {
+  border-color: var(--k-accent-tint-border);
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+}
+html:not([data-night="1"]) .home-preview-badge.calm { background: var(--k-fill); color: var(--k-sub); }
+.home-preview-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.home-preview-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--k-ink);
+  font-size: .92rem;
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: -.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.home-preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--k-muted);
+  font-size: .76rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+.home-preview-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-preview-free {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--k-fill-strong);
+  color: var(--k-sub);
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+html:not([data-night="1"]) .home-preview-free { background: var(--k-accent-tint); color: var(--k-accent-ink); }
+.home-preview-state {
+  margin: 0;
+  padding: 14px 0 12px;
+  border-top: 1px solid var(--k-line);
+  color: var(--k-muted);
+  font-size: .8rem;
+  line-height: 1.4;
+}
+@media (max-width: 680px) {
+  .home .home-preview { margin-top: 10px; padding: 13px 12px 4px; border-radius: 16px; }
+}
+@media (max-width: 380px) {
+  .home .home-preview { padding: 12px 11px 3px; }
+  .home-preview-row { gap: 8px; padding: 10px 0; }
+  .home-preview-badge { min-width: 46px; padding: 3px 6px; font-size: .7rem; }
+  .home-preview-title { font-size: .89rem; }
+}

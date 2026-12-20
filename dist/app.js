@@ -63,6 +63,10 @@ const tabRegionKey = () => 'shared';
 let tab;
 let freeOnly = false;
 let providerQuery = '';
+// 1.1.16 — 홈 미리보기에서 고른 다른 지역 행사를 열 때 행사 탭의 지역 필터를 잠시 푼다(?scope=all).
+// 또 곧 시작하는 행사를 열면 행사 탭을 '예정된 행사'(stage=future)로 맞춘다.
+let eventAllRegions = false;
+let eventStageFuture = false;
 let frameObserver;
 let supportMode = 'gov24';
 let rentalMode = false;
@@ -747,7 +751,215 @@ function home() {
   tile(shortcuts, '무료 이용', '행사·공간·강좌', 'free');
   tile(shortcuts, '물품 대여', '생활용품·공구', 'spaces?mode=rental');
   tile(shortcuts, '교육 모집', '내일배움카드 과정', 'support');
+
+  // 4) 미리보기 ① ⏰ 마감 임박 혜택 (최대 3건) — 누르면 홈에서 바로 상세 시트를 연다.
+  const benefits = element('section', '', content);
+  benefits.className = 'home-preview';
+  benefits.setAttribute('aria-label', '마감 임박 혜택');
+  const benefitsHead = element('div', '', benefits);
+  benefitsHead.className = 'home-preview-head';
+  element('h2', '⏰ 마감 임박 혜택', benefitsHead);
+  homePreviewMore(benefitsHead, '마감 임박 혜택 전체보기', () => { location.hash = 'support?situation=urgent&sort=deadline'; });
+  const benefitsList = element('div', '', benefits);
+  benefitsList.className = 'home-preview-list';
+  const benefitsState = element('p', '불러오는 중…', benefitsList);
+  benefitsState.className = 'home-preview-state';
+  fillHomeBenefits(benefits, benefitsList);
+
+  // 5) 미리보기 ② 🎉 우리 동네 행사·강좌 (최대 3건) — 누르면 행사·강좌 탭에서 그 행사를 찾아 보여 준다.
+  const events = element('section', '', content);
+  events.className = 'home-preview';
+  events.setAttribute('aria-label', '우리 동네 행사·강좌');
+  const eventsHead = element('div', '', events);
+  eventsHead.className = 'home-preview-head';
+  element('h2', '🎉 우리 동네 행사·강좌', eventsHead);
+  homePreviewMore(eventsHead, '행사·강좌 전체보기', () => { location.hash = 'events'; });
+  const eventsList = element('div', '', events);
+  eventsList.className = 'home-preview-list';
+  const eventsState = element('p', '불러오는 중…', eventsList);
+  eventsState.className = 'home-preview-state';
+  fillHomeEvents(events, eventsList);
   // 1.1.12 — 홈 맨 아래 '공공정보 안내' 상자는 뺐다(바로 찾기에서 화면이 끝난다).
+}
+
+/* ══ 1.1.16 — 홈 미리보기: ⏰ 마감 임박 혜택 · 🎉 우리 동네 행사·강좌 ══════════ */
+function homePreviewMore(parent, label, onclick) {
+  const button = element('button', '전체보기', parent);
+  button.type = 'button';
+  button.className = 'home-preview-more';
+  button.setAttribute('aria-label', label);
+  const chev = element('span', '', button);
+  chev.className = 'home-preview-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  categoryIcon(chev, 'chevron');
+  button.onclick = onclick;
+  return button;
+}
+function homePreviewChevron(row) {
+  const chev = element('span', '', row);
+  chev.className = 'home-preview-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  categoryIcon(chev, 'chevron');
+  return chev;
+}
+// 마감일이 가까운 유효한 미래 마감(D-0~D-30 우선, 그다음 먼 마감) → 상시 → 기한 확인 순.
+// 같은 마감일이면 내 지역 혜택을 먼저, 그다음 조회수가 많은 순으로 고른다.
+// 행정안전부 시연용 테스트 공고 1건은 홈에서 빼 컨디션 좋게 보여 준다.
+function homeUrgentBenefits(rows) {
+  const deadlineDays = b => {
+    const days = gov24DaysLeft(b.endDate);
+    return b.status === 'open' && days !== null && days >= 0 ? days : null;
+  };
+  const rank = b => {
+    const days = deadlineDays(b);
+    if (days !== null) return days <= 30 ? 0 : 1;
+    if (b.status === 'always') return 2;
+    return 3;
+  };
+  const localFirst = b => (b.province && sameProvinceName(b.province, region.value)) ? 0 : 1;
+  return rows
+    .filter(b => b && typeof b.id === 'string' && typeof b.name === 'string' && b.name.trim() && !/테스트/.test(b.name))
+    .sort((a, b) => {
+      const byRank = rank(a) - rank(b);
+      if (byRank) return byRank;
+      const da = deadlineDays(a), db = deadlineDays(b);
+      if (da !== null && db !== null && da !== db) return da - db;
+      if (region.value && rank(a) <= 1) {
+        const byLocal = localFirst(a) - localFirst(b);
+        if (byLocal) return byLocal;
+      }
+      return (b.views || 0) - (a.views || 0) || String(a.name).localeCompare(String(b.name), 'ko');
+    })
+    .slice(0, 3);
+}
+async function fillHomeBenefits(section, list) {
+  try {
+    const data = await loadGov24();
+    if (!section.isConnected) return;
+    const rows = (data.benefits || []).filter(b => b && supportRegionMatches(b));
+    const picked = homeUrgentBenefits(rows);
+    if (!picked.length) { section.remove(); return; }
+    gov24Meta = data.meta || gov24Meta;
+    list.replaceChildren(...picked.map(homeBenefitRow));
+  } catch {
+    if (section.isConnected) section.remove();
+  }
+}
+function homeBenefitRow(b) {
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'home-preview-row';
+  const badge = gov24Badge(b);
+  const tone = badge.tone === 'urgent' ? 'urgent' : badge.tone === 'unknown' ? 'calm' : 'soon';
+  element('span', badge.text, row).className = 'home-preview-badge ' + tone;
+  const main = element('span', '', row);
+  main.className = 'home-preview-main';
+  element('strong', b.name, main).className = 'home-preview-title';
+  const meta = element('span', '', main);
+  meta.className = 'home-preview-meta';
+  element('span', gov24OrgLine(b), meta).className = 'home-preview-meta-text';
+  homePreviewChevron(row);
+  row.setAttribute('aria-label', b.name + ' · ' + badge.text + ' · 상세 보기');
+  row.onclick = () => openGov24Detail(b);
+  return row;
+}
+async function loadHomeEvents() {
+  const key = 'home-events';
+  if (datasets.has(key)) return datasets.get(key);
+  const response = await fetch('local-events/data/events.json');
+  if (!response.ok) throw new Error('events data unavailable');
+  const data = await response.json();
+  const events = Array.isArray(data.events) ? data.events : [];
+  datasets.set(key, events);
+  return events;
+}
+// 진행 중이거나 90일 안에 시작하는 행사만 후보로 둔다.
+// 곧 시작(14일 안) → 진행 중(곧 끝나는 순) → 조금 뒤 시작(90일 안) 순.
+function homePreviewEvents(events, today) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/;
+  const dayGap = date => Math.round((Date.parse(date + 'T00:00:00+09:00') - Date.parse(today + 'T00:00:00+09:00')) / 86400000);
+  const alive = (events || []).filter(e => e && e.name && valid.test(e.start || '') && valid.test(e.end || '') && e.end >= today);
+  const startGap = e => dayGap(e.start);
+  const endGap = e => dayGap(e.end);
+  const rank = e => {
+    const start = startGap(e);
+    if (start > 0) return start <= 14 ? 0 : start <= 90 ? 2 : 4;
+    return 1;
+  };
+  const compare = (a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    if (ra === 0 || ra === 2) return startGap(a) - startGap(b) || endGap(a) - endGap(b) || String(a.name).localeCompare(String(b.name), 'ko');
+    if (ra === 1) return endGap(a) - endGap(b) || startGap(b) - startGap(a) || String(a.name).localeCompare(String(b.name), 'ko');
+    return String(a.name).localeCompare(String(b.name), 'ko');
+  };
+  const province = region.value;
+  const district = currentDistrict();
+  const districtOfEvent = e => {
+    const token = String(e.address || '').trim().split(/\s+/)[1] || '';
+    return /[시군구]$/.test(token) ? token : '';
+  };
+  const inProvince = e => !province || sameProvinceName(e.region, province);
+  const inDistrict = e => Boolean(district) && sameDistrictName(districtOfEvent(e), district);
+  const pool = alive.filter(e => rank(e) <= 2);
+  if (!pool.length) return [];
+  const districtRows = province && district ? pool.filter(e => inProvince(e) && inDistrict(e)) : [];
+  // 시·군·구를 골랐어도 그 동네 행사가 없으면 행사 탭처럼 시·도 전체를 본다.
+  const local = districtRows.length ? districtRows : (province ? pool.filter(inProvince) : []);
+  const hasDistrictFilter = districtRows.length > 0;
+  const inScope = e => !province || (inProvince(e) && (!hasDistrictFilter || inDistrict(e)));
+  const source = local.length ? local : pool;
+  return [...source].sort(compare).slice(0, 3).map(event => ({ event, inScope: inScope(event) }));
+}
+function homeEventStatus(event, today) {
+  if (event.start > today) {
+    const days = Math.round((Date.parse(event.start + 'T00:00:00+09:00') - Date.parse(today + 'T00:00:00+09:00')) / 86400000);
+    if (days <= 0) return { text: '오늘 시작', tone: 'urgent' };
+    return { text: 'D-' + days, tone: days <= 7 ? 'urgent' : days <= 30 ? 'soon' : 'calm' };
+  }
+  return { text: '진행 중', tone: 'soon' };
+}
+function homeEventDateLabel(event, today) {
+  const short = (value, withYear) => {
+    const [year, month, day] = value.split('-');
+    return (withYear ? year + '.' : '') + month + '.' + day;
+  };
+  const year = today.slice(0, 4);
+  if (event.start === event.end) return short(event.start, event.start.slice(0, 4) !== year);
+  return short(event.start, event.start.slice(0, 4) !== year) + ' ~ ' + short(event.end, event.end.slice(0, 4) !== year);
+}
+async function fillHomeEvents(section, list) {
+  try {
+    const events = await loadHomeEvents();
+    if (!section.isConnected) return;
+    const today = todayInKorea();
+    const picked = homePreviewEvents(events, today);
+    if (!picked.length) { section.remove(); return; }
+    list.replaceChildren(...picked.map(item => homeEventRow(item.event, today, item.inScope)));
+  } catch {
+    if (section.isConnected) section.remove();
+  }
+}
+function homeEventRow(event, today, inScope) {
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'home-preview-row';
+  const status = homeEventStatus(event, today);
+  element('span', status.text, row).className = 'home-preview-badge ' + status.tone;
+  const main = element('span', '', row);
+  main.className = 'home-preview-main';
+  element('strong', event.name, main).className = 'home-preview-title';
+  const meta = element('span', '', main);
+  meta.className = 'home-preview-meta';
+  if (event.cost === 'free') element('span', '무료', meta).className = 'home-preview-free';
+  const place = event.venue || event.address || '장소 확인 필요';
+  element('span', homeEventDateLabel(event, today) + ' · ' + place, meta).className = 'home-preview-meta-text';
+  homePreviewChevron(row);
+  row.setAttribute('aria-label', event.name + ' · ' + status.text + ' · 행사·강좌에서 보기');
+  // 내 지역 필터에 걸리는 행사는 그대로, 다른 지역에서 대신 보여 준 행사는 지역 필터를 풀고 찾아 준다.
+  const target = 'events?query=' + encodeURIComponent(event.name) + (inScope ? '' : '&scope=all') + (event.start > today ? '&stage=future' : '');
+  row.onclick = () => { location.hash = target; };
+  return row;
 }
 
 function free(section) {
@@ -1583,6 +1795,7 @@ const SUPPORT_SITUATION_MAP = new Map(SUPPORT_SITUATIONS.map(([key, label, test]
 const SUPPORT_URGENT_FILTER = b => { const days = gov24DaysLeft(b.endDate); return b.status === 'open' && days !== null && days >= 0 && days <= 30; };
 let supportPersonalMode = 'gov24';
 let gov24FilterHook = null;
+let gov24FilterPanel = null;
 let gov24Meta = null;
 let supportConditions = readSupportConditions();
 
@@ -1738,6 +1951,27 @@ function supportSituationMatches(key, b) {
   if (key === 'urgent') return SUPPORT_URGENT_FILTER(b);
   const situation = SUPPORT_SITUATION_MAP.get(key);
   return situation ? situation.test(b) : true;
+}
+// 1.1.16 — 홈 미리보기 '전체보기 >' 와 상세 시트 '더 보기'가 지원사업 탭에 필터를 넘기는 주소(?situation=·&sort=·&query=).
+function readingSupportFilter() {
+  const [requested, filter] = location.hash.slice(1).split('?');
+  if (!filter || (requested !== 'support' && requested !== 'providers')) return null;
+  const params = new URLSearchParams(filter);
+  const situation = params.get('situation') || '';
+  const sort = params.get('sort') || '';
+  if (!situation && !sort) return null;
+  return { situation, sort };
+}
+function openGov24Filter(change) {
+  if (gov24FilterHook && gov24FilterPanel?.isConnected) { gov24FilterHook(change); return; }
+  const params = new URLSearchParams();
+  if (change.situation) params.set('situation', change.situation);
+  if (change.sort) params.set('sort', change.sort);
+  if (change.query) params.set('query', change.query);
+  const qs = params.toString();
+  const target = 'support' + (qs ? '?' + qs : '');
+  if (location.hash.slice(1) === target) render();
+  else location.hash = target;
 }
 function sortGov24(list, sort) {
   const copy = [...list];
@@ -1895,7 +2129,7 @@ function openGov24Detail(b) {
       const addMore = (label, change) => {
         const button = element('button', label, moreLinks);
         button.type = 'button';
-        button.onclick = () => { closeSheet(); if (gov24FilterHook) gov24FilterHook(change); else location.hash = 'support'; };
+        button.onclick = () => { closeSheet(); openGov24Filter(change); };
       };
       if (region.value) addMore(headerRegionText(true) + ' 혜택 더 보기', { situation: '', query: '' });
       else addMore('전체 혜택 더 보기', { situation: '', query: '' });
@@ -2121,7 +2355,15 @@ function gov24Card(b) {
   return card;
 }
 async function gov24Benefits(panel, openMode, bar) {
-  const state = { situation: '', sort: 'default', query: providerQuery || '', limit: 16 };
+  // 1.1.16 — 홈 미리보기 '전체보기 >'(마감 임박 칩 + 마감 임박순) 같은 필터를 주소에서 이어받는다.
+  const seed = readingSupportFilter();
+  const seedSort = seed?.sort || (seed?.situation === 'urgent' ? 'deadline' : '');
+  const state = {
+    situation: seed && (seed.situation === 'urgent' || SUPPORT_SITUATION_MAP.has(seed.situation)) ? seed.situation : '',
+    sort: SUPPORT_SORTS.some(([key]) => key === seedSort) ? seedSort : 'default',
+    query: providerQuery || '',
+    limit: 16,
+  };
   const wrap = element('div', '', panel);
   wrap.className = 'gov24';
 
@@ -2172,6 +2414,7 @@ async function gov24Benefits(panel, openMode, bar) {
   function syncChips() {
     for (const chip of chips.children) chip.setAttribute('aria-pressed', String(chip.dataset.situation === state.situation));
   }
+  syncChips();
 
   // 1줄: 정렬 필 — '정렬' 버튼을 누르면 조회·기본순 / 마감 임박순 / 최신순을 고른다.
   const sortButton = element('button', '', bar.sortSlot);
@@ -2296,6 +2539,7 @@ async function gov24Benefits(panel, openMode, bar) {
     renderList();
     wrap.scrollIntoView({ block: 'start' });
   };
+  gov24FilterPanel = panel;
 
   let programsRequested = false;
   async function showPrograms() {
@@ -2886,9 +3130,9 @@ function render() {
   if (embed[tab]) {
     const frame = element('iframe', '', section);
     frame.title = titles[tab];
-    const params = new URLSearchParams({hub: '1', province: region.value,
-      provinceFull: fullNames[provinceNames.indexOf(region.value)] || ''});
-    if (currentDistrict()) params.set('district', currentDistrict());
+    const params = new URLSearchParams({hub: '1', province: eventAllRegions ? '' : region.value,
+      provinceFull: eventAllRegions ? '' : (fullNames[provinceNames.indexOf(region.value)] || '')});
+    if (!eventAllRegions && currentDistrict()) params.set('district', currentDistrict());
     if (freeOnly) params.set('free', '1');
     if (providerQuery) params.set('query', providerQuery);
     frame.src = embed[tab] + '/?' + params;
@@ -2910,6 +3154,10 @@ function render() {
       buttons.href = '../buttons.css';
       frame.contentDocument.head.append(buttons);
       styleSelectMenus(frame.contentDocument);
+      // 1.1.16 — 홈 미리보기에서 곧 시작하는 행사를 눌러 들어오면 행사 탭도 '예정된 행사'로 맞춘다.
+      if (eventStageFuture && embed[tab] === 'local-events') {
+        try { frame.contentDocument.querySelector('[data-stage="future"]')?.click(); } catch (error) {}
+      }
       if (savedRequest && embed[tab] === 'goodprice') {
         savedRequest = false;
         try { frame.contentDocument.getElementById('saved')?.click(); } catch (error) {}
@@ -2981,6 +3229,8 @@ function selectTab() {
   freeOnly = filter === 'free';
   rentalMode = requested === 'rental' || params.get('mode') === 'rental';
   providerQuery = params.get('query') || '';
+  eventAllRegions = requested === 'events' && params.get('scope') === 'all';
+  eventStageFuture = requested === 'events' && params.get('stage') === 'future';
   if (requested === 'support' || requested === 'providers') {
     const wanted = params.get('manual') === '1' ? 'manual' : (params.get('mode') || 'gov24');
     supportMode = SUPPORT_MODES.includes(wanted) ? wanted : 'gov24';
