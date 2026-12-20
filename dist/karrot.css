@@ -1353,3 +1353,269 @@ html[data-night="1"] .provider-list li .map-links a { color: var(--k-sub); }
   font-weight: 700;
   letter-spacing: 0;
 }
+
+/* ══ 1.1.14 — 지원사업: 개인 혜택 / 사업자·기관 구분 + 정부24 혜택 ══════════ */
+.support-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 10px 14px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--k-fill);
+}
+.support-track button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--k-muted);
+  font-size: .84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.support-track button[aria-pressed="true"] {
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font-weight: 800;
+  box-shadow: 0 1px 4px #00000014;
+}
+html[data-night="1"] .support-track button[aria-pressed="true"] { background: var(--k-fill-strong); }
+
+.gov24 { padding: 0 0 8px; }
+.gov24-condbar { padding: 12px 14px 0; }
+.gov24-mybtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 14px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  text-align: left;
+}
+.gov24-mybtn strong { flex: 0 0 auto; font-size: .88rem; font-weight: 800; letter-spacing: -.02em; }
+.gov24-mybtn .my-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--k-muted);
+  font-size: .78rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gov24-mybtn .my-go { flex: 0 0 auto; color: var(--k-sub); font-size: .78rem; font-weight: 700; }
+
+.gov24-situations { padding: 12px 0 0; }
+.gov24-situations > p { margin: 0 14px 6px; color: var(--k-muted); font-size: .78rem; font-weight: 700; }
+.support-chips {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.support-chips::-webkit-scrollbar { display: none; }
+.support-chips button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.support-chips button[aria-pressed="true"] {
+  border-color: var(--k-ink);
+  background: var(--k-ink);
+  color: var(--k-surface);
+  font-weight: 800;
+}
+.gov24-controls { margin: 10px 14px 0; padding: 0 0 10px; }
+.gov24-controls input[type="search"] { flex: 1 1 140px; }
+.gov24-status { margin: 0; padding: 10px 14px 2px; color: var(--k-muted); font-size: .78rem; line-height: 1.5; }
+.gov24-status .gov24-status-date { white-space: nowrap; }
+
+.gov24-list { display: block; margin-top: 6px; border-top: 1px solid var(--k-line); }
+.gov24-card { padding: 16px 16px 18px; border-bottom: 1px solid var(--k-line); background: transparent; }
+.gov24-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gov24-dday { padding: 3px 9px; border-radius: 999px; font-size: .73rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.35; }
+.gov24-dday.urgent { background: var(--k-ink); color: var(--k-on-primary); }
+.gov24-dday.soon { background: var(--k-fill-strong); color: var(--k-ink); }
+.gov24-dday.normal { background: var(--k-fill); color: var(--k-sub); }
+.gov24-dday.always { background: var(--k-fill); color: var(--k-sub); }
+.gov24-dday.unknown { border: 1px solid var(--k-line-strong); color: var(--k-muted); }
+.gov24-method {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--k-fill);
+  color: var(--k-sub);
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.gov24-field { color: var(--k-muted); font-size: .73rem; font-weight: 700; }
+.gov24-title {
+  display: block;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--k-ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: -.025em;
+  text-align: left;
+  word-break: keep-all;
+}
+.gov24-org { margin: 6px 0 0; color: var(--k-sub); font-size: .82rem; font-weight: 700; line-height: 1.45; }
+.gov24-summary {
+  display: -webkit-box;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--k-sub);
+  font-size: .83rem;
+  line-height: 1.55;
+  letter-spacing: -.01em;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.gov24-deadline { margin: 7px 0 0; color: var(--k-muted); font-size: .77rem; font-weight: 600; line-height: 1.45; }
+.gov24-actions { margin-top: 12px; }
+.gov24-empty { display: grid; justify-items: center; gap: 8px; padding: 26px 16px 20px; text-align: center; }
+.gov24-empty strong { color: var(--k-ink); font-size: .93rem; }
+.gov24-empty p { margin: 0; color: var(--k-muted); font-size: .82rem; line-height: 1.5; }
+.gov24-empty button { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: .84rem; font-weight: 700; }
+.gov24-more[hidden] { display: none; }
+.gov24-more {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 12px 14px 4px;
+  min-height: 42px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 10px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.gov24-notice { margin: 10px 14px 0; color: var(--k-muted); font-size: .74rem; line-height: 1.55; word-break: keep-all; }
+.gov24-programs { padding: 16px 14px 22px; border-top: 1px solid var(--k-line); }
+.gov24-programs > h3 { margin: 0 2px 4px; color: var(--k-ink); font-size: .93rem; font-weight: 800; letter-spacing: -.02em; }
+.gov24-program { padding: 14px 2px; border-bottom: 1px solid var(--k-line); }
+.gov24-program:last-child { border-bottom: 0; }
+.gov24-program-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.gov24-program-name {
+  display: block;
+  margin: 6px 0 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--k-ink);
+  font: inherit;
+  font-size: .98rem;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -.025em;
+  text-align: left;
+}
+.gov24-program-summary { margin: 0 0 4px; color: var(--k-sub); font-size: .84rem; line-height: 1.55; word-break: keep-all; }
+.gov24-program-deadline { margin: 0 0 10px; color: var(--k-muted); font-size: .77rem; line-height: 1.45; }
+.gov24-programs .card-actions { margin-top: 10px; }
+
+/* 상세 시트 — 내 조건 판정 · 전화 · 더 보기 */
+.gov24-judge .judge-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gov24-judge .judge-list li { display: flex; gap: 8px; align-items: flex-start; color: var(--k-sub); font-size: .85rem; line-height: 1.6; word-break: keep-all; }
+.gov24-judge .judge-mark { flex: 0 0 auto; width: 15px; color: var(--k-ink); font-weight: 800; text-align: center; }
+.gov24-judge .judge-check .judge-mark { color: var(--k-muted); }
+.gov24-cond-open {
+  margin-top: 12px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--k-ink);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font-size: .83rem;
+  font-weight: 800;
+}
+.gov24-tel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--k-sub); font-size: .86rem; font-weight: 600; }
+.gov24-tel a { color: var(--k-ink); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.gov24-more-links button { background: var(--k-fill); }
+.gov24-more-links { margin-top: 2px; }
+
+/* 내 조건 시트 */
+.cond-region { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 4px; }
+.cond-region select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 28px 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background-color: var(--k-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23545b66' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px 14px;
+  color: var(--k-ink);
+  font-size: .86rem;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-night="1"] .cond-region select {
+  background-color: var(--k-fill);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23b8bec9' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.cond-region select:disabled { opacity: .55; }
+.cond-age-wrap { display: flex; flex-direction: column; gap: 8px; padding: 0 12px; }
+.cond-age-input {
+  width: 150px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font-size: .88rem;
+  font-weight: 600;
+}
+html[data-night="1"] .cond-age-input { background: var(--k-fill); }
+.cond-age-chips { padding: 0; }
+.cond-tag-chips { padding: 0 12px 2px; }
+.cond-actions { display: flex; gap: 8px; margin: 18px 12px 6px; }
+.cond-actions button {
+  flex: 1 1 0;
+  min-height: 46px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font-size: .9rem;
+  font-weight: 800;
+}
+.cond-actions button.primary { border-color: var(--k-ink); background: var(--k-ink); color: var(--k-on-primary); }
+html[data-night="1"] .cond-actions button.primary { border-color: #f2f2f2; background: #f2f2f2; color: #111111; }
+@media (max-width: 380px) {
+  .support-track { margin: 8px 12px 0; }
+  .gov24-card { padding: 14px 12px 16px; }
+  .gov24-controls { margin-left: 12px; margin-right: 12px; }
+  .gov24-programs { padding-left: 12px; padding-right: 12px; }
+  .cond-region { grid-template-columns: 1fr; }
+}
