@@ -71,6 +71,16 @@ let frameObserver;
 let supportMode = 'gov24';
 let rentalMode = false;
 let request = 0;
+// 1.1.16 — 다중 탭 중분류 허브: 착한가격만 바로 목록, 지원사업·생활시설·행사·강좌는 중분류 카드를 먼저 보여 준다.
+let supportHub = false;
+let spacesHub = false;
+let eventsHub = false;
+// 1.1.16 — 즐겨찾기(관심 사업) · 관심 키워드 · 새 혜택/변경 알림.
+const FAVORITES_KEY = 'gonggongmoa:favorites';
+const KEYWORDS_KEY = 'gonggongmoa:interest-keywords';
+const SEEN_KEY = 'gonggongmoa:seen-benefits';
+let favoriteAlerts = { changed: new Map(), fresh: new Map(), total: 0 };
+let alertRefreshSeq = 0;
 
 function element(tag, text, parent) {
   const node = document.createElement(tag);
@@ -708,6 +718,12 @@ function feedSection(parent, title, note) {
 function home() {
   const content = element('div', '', view);
   content.className = 'content home';
+
+  // 1.1.16 — 즐겨찾기 변경·관심 조건 새 혜택 배너(알림이 있을 때만 보인다)
+  const alertHost = element('div', '', content);
+  alertHost.className = 'alert-host home-alert-host';
+  alertHost.dataset.alertHost = '';
+  fillAlertBanner(alertHost);
 
   // 1) 내 위치로 찾은 지역 — GPS 로 찾았을 때만(1.1.8과 같음)
   if (myPlace?.province) {
@@ -1408,6 +1424,7 @@ async function showProviderDirectory(parent, kind) {
           const phone = element('a', row.phone, item);
           phone.href = 'tel:' + row.phone;
         }
+        if (row.address) mapLinks(item, [row.name, row.address].filter(Boolean).join(' '));
       }
     }
 
@@ -1640,6 +1657,8 @@ async function showChildcareDirectory(parent) {
           phone.href = 'tel:' + row.phone;
           phone.setAttribute('aria-label', row.name + ' 전화 ' + row.phone);
         }
+        if (row.address) mapLinks(item, [row.name, row.address].filter(Boolean).join(' '));
+        else mapLinks(item, [row.name, row.region, row.district].filter(Boolean).join(' '));
       }
     }
     function updateDistricts() {
@@ -1969,7 +1988,7 @@ function openGov24Filter(change) {
   if (change.sort) params.set('sort', change.sort);
   if (change.query) params.set('query', change.query);
   const qs = params.toString();
-  const target = 'support' + (qs ? '?' + qs : '');
+  const target = 'support?mode=gov24' + (qs ? '&' + qs : '');
   if (location.hash.slice(1) === target) render();
   else location.hash = target;
 }
@@ -2039,6 +2058,7 @@ async function shareBenefit(b) {
   }
 }
 function openGov24Detail(b) {
+  if (b && b.id && (favoriteAlerts.fresh.has(b.id) || favoriteAlerts.changed.has(b.id))) acknowledgeBenefit(b);
   const meta = gov24Meta || {};
   openSheet({
     title: b.name,
@@ -2104,10 +2124,11 @@ function openGov24Detail(b) {
         telLink(phone, b.tel, b.tel);
       }
       detailSection(body, {
-        label: '기관 정보',
+        label: '기관·주소 정보',
         rows: [
-          ['소관 기관', b.org],
-          ['기관 유형', b.orgType],
+          ['소관 기관', [b.org, b.orgType].filter(Boolean).join(' · ')],
+          ['접수 기관', [b.receive, b.dept].filter(Boolean).join(' ') || '공식 안내 확인'],
+          ['주소', addressTextForBenefit(b)],
           ['지역 범위', scopeText(b)],
           ['자료 기준', [b.registered ? '등록 ' + b.registered : '', b.modified ? '수정 ' + b.modified : ''].filter(Boolean).join(' · ')],
         ],
@@ -2115,7 +2136,19 @@ function openGov24Detail(b) {
       element('p', [meta.checkedDate ? '정부24 공공서비스 정보 · ' + meta.checkedDate + ' 기준' : '', '최종 자격과 신청 기한은 담당 기관 안내에서 확인하세요.'].filter(Boolean).join(' · '), body).className = 'detail-footnote';
       const actions = element('div', '', body);
       actions.className = 'detail-actions';
+      const fav = element('button', favoriteToggleLabel(b.id), actions);
+      fav.type = 'button';
+      fav.className = 'fav-toggle' + (isFavorite(b.id) ? ' is-on' : '');
+      fav.setAttribute('aria-pressed', String(isFavorite(b.id)));
+      fav.onclick = () => {
+        const on = toggleFavorite({ id: b.id, kind: 'gov24', name: b.name, hash: benefitHash(b), modified: b.modified || '' });
+        fav.textContent = on ? '★ 즐겨찾기 됨' : '★ 즐겨찾기';
+        fav.setAttribute('aria-pressed', String(on));
+        fav.classList.toggle('is-on', on);
+        toast(on ? '즐겨찾기에 추가했어요. 변경·새 소식을 알려 드릴게요.' : '즐겨찾기에서 뺐어요');
+      };
       link(actions, '정부24 원문 보기 ↗', b.url);
+      mapLinks(actions, mapQueryForBenefit(b));
       if (b.tel) telLink(actions, b.tel, '전화 문의');
       const share = element('button', '공유하기', actions);
       share.type = 'button';
@@ -2263,6 +2296,8 @@ function openSupportConditionsSheet(onApply) {
         syncHeader();
         closeSheet();
         if (typeof onApply === 'function') onApply();
+        resetSeenForInterest();
+        syncBridgeState();
         toast('내 조건을 저장했어요. 이 기기에만 보관합니다.');
       };
     },
@@ -2330,12 +2365,30 @@ async function loadGov24() {
 function gov24Card(b) {
   const card = element('article', '');
   card.className = 'gov24-card';
+  card.dataset.benefitId = b.id;
+  card.dataset.benefitName = b.name;
   const top = element('div', '', card);
   top.className = 'gov24-card-top';
   const badge = gov24Badge(b);
   element('span', badge.text, top).className = 'gov24-dday ' + badge.tone;
   for (const label of methodLabelsOf(b)) element('span', label, top).className = 'gov24-method';
+  const alertBadge = favoriteBadgeFor(b.id);
+  if (alertBadge) element('span', alertBadge[0], top).className = 'fav-alert-badge ' + alertBadge[1];
   if (b.field) element('span', b.field, top).className = 'gov24-field';
+  const star = element('button', isFavorite(b.id) ? '★' : '☆', top);
+  star.type = 'button';
+  star.className = 'gov24-star' + (isFavorite(b.id) ? ' is-on' : '');
+  star.setAttribute('aria-pressed', String(isFavorite(b.id)));
+  star.setAttribute('aria-label', (isFavorite(b.id) ? '즐겨찾기 해제: ' : '즐겨찾기 추가: ') + b.name);
+  star.onclick = event => {
+    event.stopPropagation();
+    const on = toggleFavorite({ id: b.id, kind: 'gov24', name: b.name, hash: benefitHash(b), modified: b.modified || '' });
+    star.textContent = on ? '★' : '☆';
+    star.classList.toggle('is-on', on);
+    star.setAttribute('aria-pressed', String(on));
+    star.setAttribute('aria-label', (on ? '즐겨찾기 해제: ' : '즐겨찾기 추가: ') + b.name);
+    toast(on ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요');
+  };
   const title = element('button', b.name, card);
   title.type = 'button';
   title.className = 'gov24-title';
@@ -2461,6 +2514,7 @@ async function gov24Benefits(panel, openMode, bar) {
       gov24Meta = meta;
       applyFooter();
       renderList();
+      refreshAlerts();
     } catch {
       if (panel.isConnected) renderList();
     }
@@ -2561,6 +2615,7 @@ async function gov24Benefits(panel, openMode, bar) {
     gov24Meta = meta;
     applyFooter();
     renderList();
+    refreshAlerts();
     showPrograms();
   } catch {
     if (!panel.isConnected) return;
@@ -2583,6 +2638,12 @@ function openSupportSourceSheet(options, current, onPick) {
 }
 function support(section) {
   section.classList.add('support-view');
+  // 1.1.16 — 중분류 허브에서 들어온 목록 화면은 상단에 '← 지원사업' 뒤로가기를 둔다.
+  backBar(section, '지원사업', '#support');
+  const alertHost = element('div', '', section);
+  alertHost.className = 'alert-host';
+  alertHost.dataset.alertHost = '';
+  fillAlertBanner(alertHost);
   const bar = element('div', '', section);
   bar.className = 'support-toolbar';
 
@@ -2698,13 +2759,34 @@ async function supportProviders(panel, mode) {
       const head = element('div', '', card);
       head.className = 'support-list-head';
       element('h3', row.name + ' 이용처', head);
+      // 1.1.16 — 소관기관·접수기관·주소를 카드에 정리해 함께 보여 준다.
+      const facts = factList(card, [
+        ['소관 기관', row.org],
+        ['접수 기관', row.receive],
+        ['주소', row.address],
+        ['문의', row.contact],
+      ]);
+      if (facts) facts.classList.add('support-org-facts');
       const extra = element('div', '', card);
       extra.className = 'support-extra';
       programProviders(extra, row.use);
       const actions = element('div', '', card);
       actions.className = 'card-actions support-footer';
+      const favId = 'support:' + row.use.key;
+      const fav = element('button', favoriteToggleLabel(favId), actions);
+      fav.type = 'button';
+      fav.className = 'fav-toggle' + (isFavorite(favId) ? ' is-on' : '');
+      fav.setAttribute('aria-pressed', String(isFavorite(favId)));
+      fav.onclick = () => {
+        const on = toggleFavorite({ id: favId, kind: 'support', name: row.name, hash: supportHash(row), modified: '' });
+        fav.textContent = on ? '★ 즐겨찾기 됨' : '★ 즐겨찾기';
+        fav.setAttribute('aria-pressed', String(on));
+        fav.classList.toggle('is-on', on);
+        toast(on ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요');
+      };
       link(actions, '공식 안내·신청 ↗', row.url);
       for (const item of row.use?.links || []) link(actions, item.label + ' ↗', item.url);
+      if (row.address) mapLinks(actions, row.address);
     }
   } catch {
     if (status.isConnected) status.textContent = '이용처 목록을 불러오지 못했습니다.';
@@ -2735,7 +2817,15 @@ async function supportManual(panel) {
         element('span', [row.category, row.scope].filter(Boolean).join(' · '), head).className = 'program-label';
         if (row.deadline) element('span', row.deadline, head).className = 'support-deadline';
         if (row.summary) element('p', row.summary, card).className = 'manual-summary';
-        factList(card, [['지원 대상', row.audience], ['신청 자격', row.eligibility], ['운영 기관', row.agency]]);
+        factList(card, [
+          ['지원 대상', row.audience],
+          ['신청 자격', row.eligibility],
+          ['소관 기관', row.org],
+          ['접수 기관', row.receive],
+          ['주소', row.address],
+          ['문의', row.contact],
+          ['운영 기관', row.agency],
+        ]);
         if (row.use?.title) element('h4', row.use.title, card).className = 'manual-title';
         if (row.use?.description) element('p', row.use.description, card).className = 'manual-desc';
         if (key === 'training') {
@@ -2743,8 +2833,23 @@ async function supportManual(panel) {
         }
         const links = element('div', '', card);
         links.className = 'card-actions';
+        const favId = 'support:' + key;
+        const fav = element('button', favoriteToggleLabel(favId), links);
+        fav.type = 'button';
+        fav.className = 'fav-toggle' + (isFavorite(favId) ? ' is-on' : '');
+        fav.setAttribute('aria-pressed', String(isFavorite(favId)));
+        fav.onclick = () => {
+          const on = toggleFavorite({ id: favId, kind: 'support', name: row.name, hash: supportHash(row), modified: '' });
+          fav.textContent = on ? '★ 즐겨찾기 됨' : '★ 즐겨찾기';
+          fav.setAttribute('aria-pressed', String(on));
+          fav.classList.toggle('is-on', on);
+          toast(on ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요');
+        };
+        const goList = element('a', key === 'training' ? '국비교육 과정 보기' : '이용처 목록 보기', links);
+        goList.href = '#support?mode=' + key;
         link(links, '공식 안내·신청 ↗', row.url);
         for (const item of row.use?.links || []) link(links, item.label + ' ↗', item.url);
+        if (row.address) mapLinks(links, row.address);
       } else if (key === 'business') {
         element('span', '사업자·기업', card).className = 'program-label';
         element('h3', '사업자 지원', card);
@@ -3029,6 +3134,423 @@ function openSearchSheet() {
   });
 }
 
+/* ══ 1.1.16 — 중분류 허브 · 주소/지도 · 즐겨찾기 알림 ══════════════════════════ */
+function backBar(parent, label, hash) {
+  const bar = element('div', '', parent);
+  bar.className = 'hub-back-bar';
+  const back = element('a', '← ' + label, bar);
+  back.className = 'hub-back';
+  back.href = hash;
+  back.setAttribute('aria-label', label + ' 중분류로 돌아가기');
+  return bar;
+}
+function hubHeader(parent, title, subtitle) {
+  const head = element('div', '', parent);
+  head.className = 'hub-head';
+  element('h2', title, head);
+  if (subtitle) element('p', subtitle, head).className = 'hub-sub';
+  return head;
+}
+function hubTile(parent, { href, icon, title, desc, tag, alert }) {
+  const card = element('a', '', parent);
+  card.className = 'hub-tile';
+  card.href = href;
+  card.dataset.hub = href.split('?')[0].replace('#', '');
+  const mark = element('span', '', card);
+  mark.className = 'hub-tile-icon';
+  categoryIcon(mark, icon);
+  mark.setAttribute('aria-hidden', 'true');
+  const body = element('span', '', card);
+  body.className = 'hub-tile-body';
+  element('strong', title, body);
+  if (desc) element('span', desc, body).className = 'hub-tile-desc';
+  if (tag) {
+    const badge = element('span', tag, card);
+    badge.className = 'hub-tile-tag';
+    if (alert) badge.dataset.alertTile = alert;
+  }
+  const chev = element('span', '', card);
+  chev.className = 'hub-tile-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  categoryIcon(chev, 'chevron');
+  return card;
+}
+function hubLinkRow(parent, items) {
+  const row = element('div', '', parent);
+  row.className = 'hub-links';
+  for (const [label, href] of items) {
+    const anchor = element('a', label, row);
+    anchor.href = href;
+  }
+  return row;
+}
+function supportHubView(section) {
+  section.classList.add('hub-view', 'support-hub');
+  hubHeader(section, '지원사업', '어떤 지원사업을 찾으세요?');
+  const alertHost = element('div', '', section);
+  alertHost.dataset.alertHost = '';
+  fillAlertBanner(alertHost);
+  const group1 = element('section', '', section);
+  group1.className = 'hub-group';
+  element('h3', '혜택·신청', group1);
+  const grid1 = element('div', '', group1);
+  grid1.className = 'hub-grid';
+  hubTile(grid1, { href: '#support?mode=gov24', icon: 'support', title: '정부24 개인 혜택', desc: '상황·내 조건·마감으로 8,959건 찾기', tag: '개인', alert: 'gov24' });
+  hubTile(grid1, { href: '#support?mode=business', icon: 'support', title: '사업자·기관 지원', desc: '기업마당 모집 공고 보기' });
+  hubTile(grid1, { href: '#support?mode=training', icon: 'classes', title: '국비교육', desc: '고용24 모집 중인 훈련과정·내일배움카드' });
+  const group2 = element('section', '', section);
+  group2.className = 'hub-group';
+  element('h3', '제도 안내·이용처', group2);
+  const grid2 = element('div', '', group2);
+  grid2.className = 'hub-grid';
+  hubTile(grid2, { href: '#support?mode=manual', icon: 'support', title: '주요 제도 매뉴얼', desc: '아이돌봄·에너지바우처 등 지원 대상·주소·이용처 안내' });
+  hubLinkRow(group2, [
+    ['아이돌봄 서비스 이용처', '#support?mode=childcare'],
+    ['에너지바우처 가맹점', '#support?mode=energy'],
+    ['문화누리카드 이용처', '#support?mode=culture'],
+    ['스포츠강좌이용권 시설', '#support?mode=sports'],
+  ]);
+  refreshAlerts();
+}
+function spacesHubView(section) {
+  section.classList.add('hub-view', 'spaces-hub');
+  hubHeader(section, '생활시설', '주차장·화장실·공공시설을 한곳에서 찾아보세요');
+  const grid = element('div', '', section);
+  grid.className = 'hub-grid';
+  hubTile(grid, { href: '#convenience?kind=parking', icon: 'convenience', title: '공영주차장', desc: '요금·운영 시간·위치 확인' });
+  hubTile(grid, { href: '#convenience?kind=toilets', icon: 'convenience', title: '공중화장실', desc: '개방 시간·장애인용 화장실 정보' });
+  hubTile(grid, { href: '#spaces?mode=facility', icon: 'spaces', title: '공공시설·대관', desc: '체육관·회의실·교육실 이용 안내' });
+  hubTile(grid, { href: '#spaces?mode=rental', icon: 'rental', title: '물품 대여', desc: '생활용품·공구 빌리기' });
+  hubLinkRow(section, [['무료 공공시설', '#spaces?free']]);
+}
+function eventsHubView(section) {
+  section.classList.add('hub-view', 'events-hub');
+  hubHeader(section, '행사·강좌', '우리 동네 행사와 배울 거리를 찾아보세요');
+  const grid = element('div', '', section);
+  grid.className = 'hub-grid';
+  hubTile(grid, { href: '#events?mode=events', icon: 'events', title: '우리 동네 행사', desc: '축제·공연·전시 일정 보기' });
+  hubTile(grid, { href: '#classes?from=hub', icon: 'classes', title: '교육·문화 강좌', desc: '접수 중인 강좌·체험 보기' });
+  // 1번 더 누르는 부담을 줄이도록 오늘·마감 임박 행사를 3건 미리 보여 준다.
+  const preview = element('section', '', section);
+  preview.className = 'hub-preview';
+  preview.setAttribute('aria-label', '오늘·마감 임박 행사 추천');
+  const head = element('div', '', preview);
+  head.className = 'home-preview-head';
+  element('h2', '⏰ 오늘·마감 임박 행사 추천', head);
+  const list = element('div', '', preview);
+  list.className = 'home-preview-list';
+  const state = element('p', '불러오는 중…', list);
+  state.className = 'home-preview-state';
+  fillHomeEvents(preview, list);
+}
+
+/* ── 즐겨찾기(관심 사업) · 관심 키워드 · 알림 ─────────────────────── */
+function textHash(value) {
+  const text = String(value || '');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+function benefitHash(b) {
+  return textHash([b.name, b.summary, b.target, b.content, b.criteria, b.how, b.deadline, b.endDate, b.status,
+    (b.methods || []).join(','), b.org, b.receive, b.dept, b.contact, b.url, b.modified].join('|'));
+}
+function supportHash(row) {
+  return textHash([row.name, row.summary, row.eligibility, row.deadline, row.org, row.receive, row.address, row.contact, row.url].join('|'));
+}
+function readFavorites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.map(item => typeof item === 'string' ? { id: item, kind: 'gov24', name: '', hash: '', modified: '', addedAt: '' } : item)
+      .filter(item => item && typeof item.id === 'string');
+  } catch { return []; }
+}
+function persistFavorites(list) {
+  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(list)); } catch {}
+}
+function favoriteOf(id) {
+  return readFavorites().find(item => item.id === id) || null;
+}
+function isFavorite(id) { return Boolean(favoriteOf(id)); }
+function favoriteToggleLabel(id) { return isFavorite(id) ? '★ 즐겨찾기 됨' : '★ 즐겨찾기'; }
+function toggleFavorite(item) {
+  const list = readFavorites();
+  const index = list.findIndex(entry => entry.id === item.id);
+  if (index > -1) list.splice(index, 1);
+  else list.push({ ...item, addedAt: new Date().toISOString() });
+  persistFavorites(list);
+  refreshAlerts();
+  syncBridgeState();
+  return index === -1;
+}
+function readKeywords() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEYWORDS_KEY) || '[]');
+    return Array.isArray(raw) ? [...new Set(raw.filter(word => typeof word === 'string' && word.trim()).map(word => word.trim()))] : [];
+  } catch { return []; }
+}
+function persistKeywords(list) {
+  try { localStorage.setItem(KEYWORDS_KEY, JSON.stringify(list)); } catch {}
+}
+function readSeen() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null');
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return { initialized: Boolean(raw.initialized), gov24: Array.isArray(raw.gov24) ? raw.gov24.filter(id => typeof id === 'string') : [] };
+    }
+  } catch {}
+  return { initialized: false, gov24: [] };
+}
+function persistSeen(seen) {
+  const trimmed = [...new Set(seen.gov24)].slice(-4000);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify({ initialized: Boolean(seen.initialized), gov24: trimmed })); } catch {}
+}
+function hasInterestConditions() {
+  return supportConditions.age !== null || Boolean(supportConditions.band) || supportConditions.tags.length > 0;
+}
+function hasInterest() { return readKeywords().length > 0 || hasInterestConditions(); }
+function keywordMatch(b, keywords) {
+  if (!keywords.length) return false;
+  const hay = searchHay(b);
+  return keywords.some(word => hay.includes(word.toLowerCase()));
+}
+function matchesInterest(b, keywords) {
+  return keywordMatch(b, keywords) || (hasInterestConditions() && supportMatchesMyConditions(b));
+}
+function markSeenCurrent(rows) {
+  if (!hasInterest()) return;
+  const keywords = readKeywords();
+  const seen = readSeen();
+  for (const b of rows) if (matchesInterest(b, keywords)) seen.gov24.push(b.id);
+  seen.initialized = true;
+  persistSeen(seen);
+}
+async function resetSeenForInterest() {
+  try {
+    if (!hasInterest()) {
+      persistSeen({ initialized: false, gov24: [] });
+    } else {
+      const data = await loadGov24();
+      const rows = (data.benefits || []).filter(b => b && typeof b.id === 'string' && b.name);
+      const seen = readSeen();
+      seen.gov24 = rows.filter(b => matchesInterest(b, readKeywords())).map(b => b.id);
+      seen.initialized = true;
+      persistSeen(seen);
+    }
+  } catch {}
+  syncBridgeState();
+  refreshAlerts();
+}
+async function refreshAlerts() {
+  const seq = ++alertRefreshSeq;
+  const favorites = readFavorites();
+  const keywords = readKeywords();
+  const changed = new Map();
+  const fresh = new Map();
+  try {
+    const govFavorites = favorites.filter(f => (f.kind || 'gov24') === 'gov24');
+    const supportFavorites = favorites.filter(f => f.kind === 'support');
+    if (govFavorites.length || hasInterest()) {
+      const data = await loadGov24();
+      const govRows = (data.benefits || []).filter(b => b && typeof b.id === 'string' && b.name);
+      for (const f of govFavorites) {
+        const b = govRows.find(row => row.id === f.id);
+        if (!b) continue;
+        if (benefitHash(b) !== f.hash || (f.modified && b.modified && f.modified !== b.modified)) changed.set(b.id, b);
+      }
+      if (hasInterest()) {
+        const seen = readSeen();
+        if (!seen.initialized) {
+          markSeenCurrent(govRows);
+        } else {
+          const seenSet = new Set(seen.gov24);
+          for (const b of govRows) if (matchesInterest(b, keywords) && !seenSet.has(b.id)) fresh.set(b.id, b);
+        }
+      }
+    }
+    if (supportFavorites.length) {
+      const rows = await loadSupportRows();
+      for (const f of supportFavorites) {
+        const key = f.id.replace(/^support:/, '');
+        const row = rows.find(r => r.use?.key === key);
+        if (row && supportHash(row) !== f.hash) changed.set(f.id, { ...row, id: f.id, supportKey: key });
+      }
+    }
+  } catch {}
+  if (seq !== alertRefreshSeq) return;
+  favoriteAlerts = { changed, fresh, total: changed.size + fresh.size };
+  refreshAlertUi();
+  return favoriteAlerts;
+}
+function alertSummaryText() {
+  const parts = [];
+  if (favoriteAlerts.changed.size) parts.push('즐겨찾기 ' + favoriteAlerts.changed.size + '건 변경');
+  if (favoriteAlerts.fresh.size) parts.push('관심 조건 새 혜택 ' + favoriteAlerts.fresh.size + '건');
+  return parts.join(' · ');
+}
+function fillAlertBanner(host) {
+  if (!host) return;
+  const existing = host.querySelector(':scope > .alert-banner');
+  if (existing) existing.remove();
+  if (!favoriteAlerts.total) return;
+  const banner = element('button', '', host);
+  banner.type = 'button';
+  banner.className = 'alert-banner';
+  banner.setAttribute('aria-label', alertSummaryText() + ' · 관심 모아보기');
+  const body = element('span', '', banner);
+  body.className = 'alert-banner-text';
+  element('strong', '🔔 ' + alertSummaryText(), body);
+  element('span', '새 소식이 있어요. 눌러서 모아보세요.', body);
+  const chev = element('span', '', banner);
+  chev.className = 'hub-tile-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  categoryIcon(chev, 'chevron');
+  banner.onclick = () => openSavedSheet();
+  host.prepend(banner);
+}
+function refreshAlertUi() {
+  const button = document.getElementById('btnSaved');
+  if (button) {
+    button.classList.toggle('has-alert', favoriteAlerts.total > 0);
+    button.setAttribute('aria-label', favoriteAlerts.total > 0 ? '관심 목록 · 새 알림 ' + favoriteAlerts.total + '건' : '관심 목록');
+  }
+  document.querySelectorAll('[data-alert-host]').forEach(fillAlertBanner);
+  for (const tileTag of document.querySelectorAll('[data-alert-tile]')) {
+    if (tileTag.dataset.alertTile === 'gov24') tileTag.textContent = favoriteAlerts.total ? '알림 ' + favoriteAlerts.total + '건' : '개인';
+  }
+  for (const card of document.querySelectorAll('.gov24-card[data-benefit-id]')) {
+    const id = card.dataset.benefitId;
+    const top = card.querySelector('.gov24-card-top');
+    if (!top) continue;
+    let mark = top.querySelector('.fav-alert-badge');
+    const tone = favoriteAlerts.changed.has(id) ? '변경' : favoriteAlerts.fresh.has(id) ? 'NEW' : '';
+    if (tone) {
+      if (!mark) {
+        mark = element('span', '', top);
+        const star = top.querySelector('.gov24-star');
+        if (star) top.insertBefore(mark, star);
+      }
+      mark.textContent = tone;
+      mark.className = 'fav-alert-badge ' + (tone === 'NEW' ? 'new' : 'changed');
+    } else if (mark) {
+      mark.remove();
+    }
+    const star = card.querySelector('.gov24-star');
+    if (star) {
+      const on = isFavorite(id);
+      star.textContent = on ? '★' : '☆';
+      star.setAttribute('aria-pressed', String(on));
+      star.setAttribute('aria-label', (on ? '즐겨찾기 해제: ' : '즐겨찾기 추가: ') + (card.dataset.benefitName || ''));
+      star.classList.toggle('is-on', on);
+    }
+  }
+}
+function acknowledgeAllAlerts() {
+  const favorites = readFavorites();
+  let dirty = false;
+  for (const f of favorites) {
+    const target = favoriteAlerts.changed.get(f.id);
+    if (!target) continue;
+    f.hash = f.kind === 'support' ? supportHash(target) : benefitHash(target);
+    if (target.modified) f.modified = target.modified;
+    dirty = true;
+  }
+  if (dirty) persistFavorites(favorites);
+  if (favoriteAlerts.fresh.size) {
+    const seen = readSeen();
+    for (const id of favoriteAlerts.fresh.keys()) seen.gov24.push(id);
+    seen.initialized = true;
+    persistSeen(seen);
+  }
+  syncBridgeState();
+  refreshAlerts();
+}
+function acknowledgeBenefit(b) {
+  if (!b || !b.id) return;
+  if (favoriteAlerts.fresh.has(b.id)) {
+    const seen = readSeen();
+    seen.gov24.push(b.id);
+    seen.initialized = true;
+    persistSeen(seen);
+  }
+  if (favoriteAlerts.changed.has(b.id)) {
+    const list = readFavorites();
+    const f = list.find(item => item.id === b.id);
+    if (f) {
+      f.hash = benefitHash(b);
+      if (b.modified) f.modified = b.modified;
+      persistFavorites(list);
+    }
+  }
+  syncBridgeState();
+  refreshAlerts();
+}
+function syncBridgeState() {
+  try {
+    const bridge = window.GonggongmoaBridge;
+    if (!bridge || typeof bridge.syncFavorites !== 'function') return;
+    const favorites = readFavorites().map(f => ({ id: f.id, kind: f.kind || 'gov24', name: f.name || '', hash: f.hash || '', modified: f.modified || '' }));
+    const keywords = readKeywords();
+    const seen = readSeen();
+    const band = SUPPORT_AGE_BANDS.find(([key]) => key === supportConditions.band);
+    const ageMin = Number.isInteger(supportConditions.age) ? supportConditions.age : (band ? band[2] : null);
+    const ageMax = Number.isInteger(supportConditions.age) ? supportConditions.age : (band ? band[3] : null);
+    const tagCodes = [...new Set(supportConditions.tags.map(key => SUPPORT_TAG_MAP.get(key)).filter(Boolean).flatMap(tag => tag.codes))];
+    const payload = {
+      version: 1,
+      favorites,
+      keywords,
+      conditions: {
+        province: region.value || '',
+        district: currentDistrict() || '',
+        ageMin, ageMax,
+        tags: supportConditions.tags,
+        tagCodes,
+      },
+      seen: seen.gov24.slice(-2000),
+      updatedAt: new Date().toISOString(),
+    };
+    bridge.syncFavorites(JSON.stringify(payload));
+  } catch (error) {}
+}
+function addressTextForBenefit(b) {
+  if (b.address) return b.address;
+  const regionName = [fullNameOf(b.province), b.district].filter(Boolean).join(' ');
+  if (regionName) return regionName;
+  return b.org ? '전국 · ' + b.org : '전국';
+}
+function mapQueryForBenefit(b) {
+  if (b.address) return b.address;
+  const regionName = [fullNameOf(b.province), b.district].filter(Boolean).join(' ');
+  const org = b.org && !(regionName && (regionName.includes(b.org) || b.org.includes(regionName))) ? b.org : '';
+  return [regionName, org].filter(Boolean).join(' ') || b.org || b.receive || '';
+}
+async function openFavoriteItem(f) {
+  if (f.kind === 'support') {
+    const key = f.id.replace(/^support:/, '');
+    closeSheet();
+    if (location.hash === '#support?mode=' + key) render();
+    else location.hash = 'support?mode=' + key;
+    return;
+  }
+  try {
+    const data = await loadGov24();
+    const b = (data.benefits || []).find(row => row && row.id === f.id);
+    if (!b) { toast('이 혜택은 불러온 목록에서 찾을 수 없어요. 검색어로 찾아보세요.'); return; }
+    closeSheet();
+    openGov24Detail(b);
+  } catch { toast('혜택 정보를 불러오지 못했어요.'); }
+}
+function favoriteBadgeFor(id) {
+  if (favoriteAlerts.changed.has(id)) return ['변경', 'changed'];
+  if (favoriteAlerts.fresh.has(id)) return ['NEW', 'new'];
+  return null;
+}
+
 function favoriteIds() {
   try {
     const value = JSON.parse(localStorage.getItem('goodprice:favorites') || '[]');
@@ -3037,26 +3559,107 @@ function favoriteIds() {
 }
 
 function openSavedSheet() {
-  const ids = favoriteIds();
+  const favorites = readFavorites();
+  const shopIds = favoriteIds();
   openSheet({
     title: '관심',
     build: body => {
-      if (!ids.length) {
-        const empty = element('div', '', body);
-        empty.className = 'sheet-empty';
-        element('strong', '아직 저장한 곳이 없어요', empty);
-        element('p', '공공모아에서 하트(♡)를 누르면 여기에 모여요.', empty);
-        const go = element('button', '착한가격 둘러보기', empty);
-        go.type = 'button';
-        go.onclick = () => { closeSheet(); if (tab === 'shops') selectTab(); else location.hash = 'shops'; };
-        return;
+      const alertHost = element('div', '', body);
+      alertHost.dataset.alertHost = '';
+      fillAlertBanner(alertHost);
+
+      const condRow = sheetRow(body, { label: '내 조건', note: supportConditionSummary(), value: '변경' });
+      condRow.onclick = () => { closeSheet(); openSupportConditionsSheet(() => { resetSeenForInterest(); render(); }); };
+
+      sheetLabel(body, '관심 키워드');
+      element('p', '키워드가 들어간 새 혜택이 추가되면 앱 안과 폰 알림으로 알려 드려요. 이 기기에만 저장합니다.', body).className = 'sheet-note';
+      const tags = element('div', '', body);
+      tags.className = 'interest-tags';
+      const form = element('form', '', body);
+      form.className = 'interest-form';
+      const input = element('input', '', form);
+      input.type = 'text';
+      input.placeholder = '예: 청년, 에너지바우처, 군포';
+      input.setAttribute('aria-label', '관심 키워드 추가');
+      input.maxLength = 24;
+      const add = element('button', '추가', form);
+      add.type = 'submit';
+      function renderTags() {
+        tags.replaceChildren();
+        const words = readKeywords();
+        if (!words.length) {
+          element('span', '아직 등록한 키워드가 없어요.', tags).className = 'interest-empty';
+          return;
+        }
+        for (const word of words) {
+          const chip = element('span', word, tags);
+          chip.className = 'interest-tag';
+          const remove = element('button', '✕', chip);
+          remove.type = 'button';
+          remove.setAttribute('aria-label', word + ' 키워드 삭제');
+          remove.onclick = () => {
+            persistKeywords(readKeywords().filter(item => item !== word));
+            renderTags();
+            resetSeenForInterest();
+          };
+        }
       }
-      element('p', '착한가격에서 저장한 업소 ' + ids.length + '곳이에요.', body).className = 'sheet-note';
-      const go = sheetRow(body, { label: '관심 업소 보기', note: '착한가격의 관심 업소 목록으로 이동해요' });
-      go.onclick = () => {
+      form.onsubmit = event => {
+        event.preventDefault();
+        const word = input.value.trim().slice(0, 24);
+        if (!word) { input.focus(); return; }
+        const words = readKeywords();
+        if (!words.includes(word)) {
+          words.push(word);
+          persistKeywords(words);
+          resetSeenForInterest();
+        }
+        input.value = '';
+        renderTags();
+        toast('관심 키워드 “' + word + '”를 저장했어요');
+      };
+      renderTags();
+
+      sheetLabel(body, '즐겨찾기한 지원사업');
+      if (!favorites.length) {
+        element('p', '지원사업 상세 화면의 ★ 즐겨찾기를 누르면 여기에 모여요.', body).className = 'sheet-note';
+      } else {
+        const list = element('div', '', body);
+        list.className = 'fav-list';
+        for (const f of favorites) {
+          const row = element('button', '', list);
+          row.type = 'button';
+          row.className = 'fav-row';
+          const badge = favoriteBadgeFor(f.id);
+          if (badge) element('span', badge[0], row).className = 'fav-alert-badge ' + badge[1];
+          const text = element('span', '', row);
+          text.className = 'fav-row-text';
+          element('strong', f.name || f.id, text);
+          element('span', f.kind === 'support' ? '제도 안내·이용처' : '정부24 혜택', text).className = 'fav-row-note';
+          const chev = element('span', '', row);
+          chev.className = 'hub-tile-chev';
+          chev.setAttribute('aria-hidden', 'true');
+          categoryIcon(chev, 'chevron');
+          row.onclick = () => openFavoriteItem(f);
+        }
+        if (favoriteAlerts.total) {
+          const ack = element('button', '알림 모두 확인했어요', body);
+          ack.type = 'button';
+          ack.className = 'alert-ack';
+          ack.onclick = () => { acknowledgeAllAlerts(); closeSheet(); toast('알림을 모두 확인했어요'); };
+        }
+      }
+
+      sheetLabel(body, '착한가격 관심 업소');
+      const shopRow = sheetRow(body, {
+        label: shopIds.length ? '관심 업소 ' + shopIds.length + '곳' : '관심 업소',
+        note: shopIds.length ? '착한가격의 관심 업소 목록으로 이동해요' : '하트(♡)를 누르면 여기에 모여요',
+        value: shopIds.length ? '보기' : '둘러보기',
+      });
+      shopRow.onclick = () => {
         savedRequest = true;
         closeSheet();
-        render();
+        if (tab === 'shops') selectTab(); else location.hash = 'shops';
       };
     },
   });
@@ -3066,7 +3669,7 @@ function openMenuSheet() {
   openSheet({
     title: '공공모아',
     build: body => {
-      element('p', '공공모아 1.1.15 · 우리 동네 공공정보를 한곳에', body).className = 'sheet-note';
+      element('p', '공공모아 1.1.16 · 우리 동네 공공정보를 한곳에', body).className = 'sheet-note';
       sheetLabel(body, '화면');
       const theme = sheetRow(body, { label: '화면 테마', note: isNight() ? '다크 모드 사용 중' : '라이트 모드 사용 중' });
       const themeValue = element('span', isNight() ? '다크' : '라이트', theme);
@@ -3111,6 +3714,15 @@ function render() {
   const section = element('section', '', view);
   section.className = 'content service-page';
   if (tab === 'all') { categoryGrid(section, false); return; }
+  // 1.1.16 — 중분류 허브: 지원사업·생활시설·행사·강좌는 목록 전에 중분류 카드를 먼저 보여 준다.
+  if (tab === 'support' && supportHub) { supportHubView(section); return; }
+  if (tab === 'spaces' && spacesHub) { spacesHubView(section); return; }
+  if (tab === 'events' && eventsHub) { eventsHubView(section); return; }
+  const hashParams = new URLSearchParams(location.hash.slice(1).split('?')[1] || '');
+  if (tab === 'spaces' && !spacesHub) backBar(section, '생활시설', '#spaces');
+  if (tab === 'convenience') backBar(section, '생활시설', '#spaces');
+  if (tab === 'events' && !eventsHub) backBar(section, '행사·강좌', '#events');
+  if (tab === 'classes' && hashParams.get('from') === 'hub') backBar(section, '행사·강좌', '#events');
   if (['events', 'classes'].includes(tab)) {
     serviceLinks(section, '행사·강좌', [
       ['행사마당', '#events', tab === 'events'],
@@ -3209,7 +3821,8 @@ function render() {
         list(kind, details);
       };
     }
-    options.firstElementChild.click();
+    const initial = hashParams.get('kind') === 'toilets' ? options.children[1] : options.children[0];
+    initial.click();
   }
 }
 for (const button of document.querySelectorAll('[data-panel]')) {
@@ -3231,6 +3844,11 @@ function selectTab() {
   providerQuery = params.get('query') || '';
   eventAllRegions = requested === 'events' && params.get('scope') === 'all';
   eventStageFuture = requested === 'events' && params.get('stage') === 'future';
+  // 1.1.16 — 중분류 허브 조건: 하위 분류·필터 없이 탭만 열었을 때만 허브를 보여 준다.
+  supportHub = requested === 'support' && !params.has('mode') && params.get('manual') !== '1' &&
+    !params.has('situation') && !params.has('sort') && !params.has('query') && !params.has('near');
+  spacesHub = requested === 'spaces' && !filter;
+  eventsHub = requested === 'events' && !filter;
   if (requested === 'support' || requested === 'providers') {
     const wanted = params.get('manual') === '1' ? 'manual' : (params.get('mode') || 'gov24');
     supportMode = SUPPORT_MODES.includes(wanted) ? wanted : 'gov24';
@@ -3245,6 +3863,8 @@ function selectTab() {
   }
   render();
   window.scrollTo(0, 0);
+  refreshAlerts();
+  syncBridgeState();
 }
 addEventListener('hashchange', selectTab);
 selectTab();
