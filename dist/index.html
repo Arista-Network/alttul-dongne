@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="착한가격업소, 공공시설, 행사·강좌, 지원사업, 주변 편의시설까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
+  <meta name="description" content="주변 지도(착한가격·주차장·화장실·공공시설·에너지바우처)와 행사·강좌, 지원사업까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.json">
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="공공모아">
   <meta property="og:title" content="공공모아">
-  <meta property="og:description" content="착한가격업소, 공공시설, 행사·강좌, 지원사업, 주변 편의시설까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
+  <meta property="og:description" content="주변 지도(착한가격·주차장·화장실·공공시설·에너지바우처)와 행사·강좌, 지원사업까지 우리 동네 공공정보를 한곳에서 찾아보세요.">
   <meta property="og:url" content="https://gonggongmoa-kr.pages.dev/">
   <meta property="og:image" content="https://gonggongmoa-kr.pages.dev/goodprice/icon-512.png">
   <meta name="twitter:card" content="summary">
@@ -75,6 +75,7 @@
   <link rel="stylesheet" href="buttons.css">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="map-view.css">
+  <link rel="stylesheet" href="nearby.css">
   <script src="select-menus.js" defer></script>
   <script src="vendor/leaflet/leaflet.js" defer></script>
   <script src="map-view.js" defer></script>
@@ -116,22 +117,18 @@
         </button>
       </div>
     </div>
-    <nav class="tab-chips" id="tabChips" aria-label="공공정보 카테고리">
-      <button type="button" data-panel="home">전체</button>
-      <button type="button" data-panel="events">행사</button>
-      <button type="button" data-panel="spaces">시설</button>
-      <button type="button" data-panel="shops">착한가격</button>
-      <button type="button" data-panel="classes">강좌</button>
+    <nav class="tab-chips" id="tabChips" aria-label="공공모아 메뉴">
+      <button type="button" data-panel="home">홈</button>
+      <button type="button" data-panel="nearby">주변</button>
+      <button type="button" data-panel="events">행사·강좌</button>
       <button type="button" data-panel="support">지원사업</button>
-      <button type="button" data-panel="convenience">주변편의</button>
     </nav>
   </header>
   <main id="view"></main>
   <nav class="mobile-nav" aria-label="빠른 이동">
-    <button type="button" data-panel="home"><span aria-hidden="true">⌂</span>홈</button>
+    <button type="button" data-panel="home"><span aria-hidden="true"></span>홈</button>
+    <button type="button" data-panel="nearby"><span aria-hidden="true"></span>주변</button>
     <button type="button" data-panel="events"><span aria-hidden="true"></span>행사·강좌</button>
-    <button type="button" data-panel="spaces"><span aria-hidden="true"></span>생활시설</button>
-    <button type="button" data-panel="shops"><span aria-hidden="true"></span>착한가격</button>
     <button type="button" data-panel="support"><span aria-hidden="true"></span>지원사업</button>
   </nav>
   <script>

@@ -213,16 +213,21 @@
     wrap.setAttribute('role', 'group');
     wrap.setAttribute('aria-label', (options && options.label) || '보기 방식');
     const buttons = {};
-    const api = { el: wrap, view: 'list' };
+    // 기본은 목록 먼저·목록 기본. 주변 탭처럼 지도를 먼저 보여 줄 때는
+    // options.order = ['map', 'list'], options.initial = 'map' 으로 쓴다.
+    const order = options && Array.isArray(options.order) ? options.order : ['list', 'map'];
+    const labels = { list: '목록', map: '🗺️ 지도' };
+    const api = { el: wrap, view: options && options.initial === 'map' ? 'map' : 'list' };
     function paint() {
       for (const key of Object.keys(buttons)) buttons[key].setAttribute('aria-pressed', String(key === api.view));
       wrap.classList.toggle('is-map', api.view === 'map');
     }
-    for (const [view, label] of [['list', '목록'], ['map', '🗺️ 지도']]) {
+    for (const view of order) {
+      if (!labels[view]) continue;
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.view = view;
-      button.textContent = label;
+      button.textContent = labels[view];
       button.onclick = () => api.set(view);
       buttons[view] = button;
       wrap.append(button);
@@ -551,6 +556,9 @@
         locate.textContent = '📍 내 위치';
         placeMe(position.coords.latitude, position.coords.longitude);
         setNotice('', 0);
+        if (typeof settings.onLocate === 'function') {
+          try { settings.onLocate(position.coords.latitude, position.coords.longitude); } catch (error) {}
+        }
       }, async () => {
         locate.disabled = false;
         locate.textContent = '📍 내 위치';

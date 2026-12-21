@@ -62,7 +62,7 @@ class MapViewAssetsTest(unittest.TestCase):
 
     def test_service_worker_caches_map_assets(self):
         sw = (DIST / 'sw.js').read_text(encoding='utf-8')
-        self.assertIn('gonggongmoa-v7', sw)
+        self.assertIn('gonggongmoa-v8', sw)
         for asset in ('./map-view.js', './map-view.css', './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css'):
             self.assertIn('"' + asset + '"', sw)
 

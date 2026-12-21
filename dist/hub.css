@@ -704,3 +704,7 @@ body[data-hub="true"] #results-title { font-size: 1.06rem; }
 body[data-hub="true"] .data-note { margin: 4px 0 6px; font-size: .74rem; }
 body[data-hub="true"] :is(.schedule-filter, .filter-actions, .dates) { margin-top: 7px; }
 body[data-hub="true"] :is(.card, .shop-card) { padding: 12px 0 !important; }
+
+/* 1.1.18 — 주변 탭 목록 안 iframe: 지도 토글은 주변 탭 상단(지도 | 목록) 토글로 대신하므로 iframe 안 자체 토글은 숨긴다. */
+body[data-hub="true"].in-nearby-list .mv-bar { display: none !important; }
+html[data-night="1"] body[data-hub="true"].in-nearby-list .mv-bar { display: none !important; }

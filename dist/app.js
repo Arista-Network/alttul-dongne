@@ -53,7 +53,7 @@ function setSharedDistrict(district) {
   } catch {}
 }
 let districtRequest = { key: '', district: '' };
-const titles = { home: '둘러보기', all: '전체 카테고리', support: '지원사업', free: '무료로 이용하기', events: '행사마당', shops: '착한가격', spaces: '동네공간', classes: '강좌·체험', convenience: '주변 편의', training: '국비교육' };
+const titles = { home: '둘러보기', all: '전체 카테고리', support: '지원사업', free: '무료로 이용하기', events: '행사마당', shops: '착한가격', spaces: '동네공간', classes: '강좌·체험', convenience: '주변 편의', nearby: '주변', training: '국비교육' };
 const resources = {
   training: 'https://m.work24.go.kr/hr/a/a/1100/trnnCrsInf2.do?action=trnnCrsInf2Post.do&programMenuIdentification=EBG020000000310',
 };
@@ -73,8 +73,10 @@ let rentalMode = false;
 let request = 0;
 // 1.1.16 — 다중 탭 중분류 허브: 착한가격만 바로 목록, 지원사업·생활시설·행사·강좌는 중분류 카드를 먼저 보여 준다.
 let supportHub = false;
-let spacesHub = false;
 let eventsHub = false;
+// 1.1.18 — 주변 탭: 지도·목록 보기와 필터 칩 상태(해시 #nearby?filter=…&view=… 에서 읽는다).
+let nearbyRoute = { filter: 'all', view: 'map', query: '', free: false };
+const NEARBY_FILTER_KEYS = ['all', 'shops', 'parking', 'toilets', 'facilities', 'rental', 'energy'];
 // 1.1.16 — 즐겨찾기(관심 사업) · 관심 키워드 · 새 혜택/변경 알림.
 const FAVORITES_KEY = 'gonggongmoa:favorites';
 const KEYWORDS_KEY = 'gonggongmoa:interest-keywords';
@@ -834,13 +836,14 @@ function categoryIcon(container, key) {
   container.replaceChildren(icon);
 }
 
-function tile(parent, title, description, destination) {
+function tile(parent, title, description, destination, icon) {
   const card = element('a', '', parent);
   card.className = 'feature';
-  card.dataset.destination = destination.split('?')[0];
+  const key = icon || (destination.includes('mode=rental') ? 'rental' : destination.split('?')[0]);
+  card.dataset.destination = key;
   card.href = '#' + destination;
   const mark = element('span', '', card);
-  categoryIcon(mark, destination.includes('mode=rental') ? 'rental' : destination.split('?')[0]);
+  categoryIcon(mark, key);
   mark.className = 'feature-symbol';
   mark.setAttribute('aria-hidden', 'true');
   element('strong', title, card);
@@ -857,12 +860,12 @@ function categoryGrid(parent, showTitle = true) {
   if (showTitle) element('h2', '카테고리', categories);
   const grid = element('div', '', categories);
   grid.className = 'discovery-grid';
-  tile(grid, '행사마당', '지금 열리는 지역 행사', 'events');
-  tile(grid, '착한가격', '착한가격업소와 메뉴', 'shops');
-  tile(grid, '동네공간', '시설 예약·물품 대여', 'spaces');
-  tile(grid, '강좌·체험', '수업과 접수 일정', 'classes');
-  tile(grid, '지원사업', '모집 공고와 이용처', 'support');
-  tile(grid, '주변 편의', '주차장과 화장실', 'convenience');
+  tile(grid, '주변 지도', '내 주변 한눈에', 'nearby', 'nearby');
+  tile(grid, '착한가격', '착한가격업소와 메뉴', 'nearby?filter=shops&view=list', 'shops');
+  tile(grid, '공공시설', '체육관·회의실 대관', 'nearby?filter=facilities&view=list', 'spaces');
+  tile(grid, '행사·강좌', '행사마당·강좌·체험', 'events', 'events');
+  tile(grid, '지원사업', '혜택·국비교육·이용처', 'support', 'support');
+  tile(grid, '주차·화장실', '공영주차장·공중화장실', 'nearby?filter=parking&view=list', 'convenience');
 }
 
 function feedRow(parent, { panel, icon, title, meta, price }) {
@@ -928,7 +931,7 @@ function home() {
     };
     const links = element('div', '', nearby);
     links.className = 'my-place-links';
-    for (const [key, label] of [['events', '행사·강좌'], ['spaces', '생활시설'], ['shops', '착한가격'], ['support', '지원사업']]) {
+    for (const [key, label] of [['nearby', '주변'], ['events', '행사·강좌'], ['support', '지원사업']]) {
       const anchor = element('a', label, links);
       anchor.href = '#' + key + '?near=1';
     }
@@ -944,8 +947,8 @@ function home() {
   const shortcuts = element('div', '', quick);
   shortcuts.className = 'shortcut-grid';
   tile(shortcuts, '무료 이용', '행사·공간·강좌', 'free');
-  tile(shortcuts, '물품 대여', '생활용품·공구', 'spaces?mode=rental');
-  tile(shortcuts, '교육 모집', '내일배움카드 과정', 'support');
+  tile(shortcuts, '물품 대여', '생활용품·공구', 'nearby?filter=rental&view=list', 'rental');
+  tile(shortcuts, '교육 모집', '내일배움카드 과정', 'support?mode=training', 'support');
 
   // 4) 미리보기 ① ⏰ 마감 임박 혜택 (최대 3건) — 누르면 홈에서 바로 상세 시트를 연다.
   const benefits = element('section', '', content);
@@ -3247,6 +3250,723 @@ async function showRentals(section) {
 }
 
 
+/* ══ 1.1.18 — 주변 탭: 지도·목록·필터 칩 통합 ══════════════════════════════
+   생활시설(공공시설·물품대여·주차장·화장실)·착한가격·에너지바우처를 한 화면에 모은다.
+   기본은 🗺️ 지도, 같은 화면 상단 토글로 목록 전환. 목록은 기존 화면(착한가격·공공시설 iframe,
+   주차장·화장실·에너지바우처·물품대여·전체)을 그대로 쓴다. */
+const NEARBY_FILTERS = [
+  ['all', '전체'],
+  ['shops', '착한가격'],
+  ['parking', '주차장'],
+  ['toilets', '화장실'],
+  ['facilities', '공공시설'],
+  ['rental', '물품대여'],
+  ['energy', '에너지바우처'],
+];
+const NEARBY_LABELS = Object.fromEntries(NEARBY_FILTERS);
+const NEARBY_ORDER = ['shops', 'parking', 'toilets', 'facilities', 'rental', 'energy'];
+const NEARBY_PROVINCE_ALIASES = {
+  서울: ['서울', '서울특별시'], 부산: ['부산', '부산광역시'], 대구: ['대구', '대구광역시'], 인천: ['인천', '인천광역시'],
+  광주: ['광주', '광주광역시', '전남광주통합특별시'], 대전: ['대전', '대전광역시'], 울산: ['울산', '울산광역시'],
+  세종: ['세종', '세종특별자치시'], 경기: ['경기', '경기도'], 강원: ['강원', '강원도', '강원특별자치도'],
+  충북: ['충북', '충청북도'], 충남: ['충남', '충청남도'], 전북: ['전북', '전라북도', '전북특별자치도'],
+  전남: ['전남', '전라남도', '전남광주통합특별시'], 경북: ['경북', '경상북도'], 경남: ['경남', '경상남도'],
+  제주: ['제주', '제주특별자치도'],
+  전남광주통합특별시: ['전남광주통합특별시', '광주', '광주광역시', '전남', '전라남도'],
+};
+const nearbyCache = new Map();
+const nearbyItemCache = new Map();
+
+async function nearbyLoad(cat) {
+  if (nearbyCache.has(cat)) return nearbyCache.get(cat);
+  const request = (async () => {
+    if (cat === 'shops') {
+      const response = await fetch('goodprice/data/shops.json');
+      if (!response.ok) throw new Error('shops unavailable');
+      const data = await response.json();
+      return { rows: data.shops || [], meta: data.meta || {} };
+    }
+    if (cat === 'parking' || cat === 'toilets') {
+      const response = await fetch('data/' + cat + '.json');
+      if (!response.ok) throw new Error(cat + ' unavailable');
+      const data = await response.json();
+      return { rows: data.rows || [] };
+    }
+    if (cat === 'facilities') {
+      const response = await fetch('public-facilities/data/facilities.json');
+      if (!response.ok) throw new Error('facilities unavailable');
+      const data = await response.json();
+      return { rows: data.entries || [] };
+    }
+    if (cat === 'energy') {
+      const response = await fetch('energy-directory.json');
+      if (!response.ok) throw new Error('energy unavailable');
+      const data = await response.json();
+      return { rows: data.rows || [], total: data.total || 0, checkedDate: data.checkedDate || '' };
+    }
+    const response = await fetch('rental-items.json');
+    if (!response.ok) throw new Error('rental unavailable');
+    return { rows: await response.json() };
+  })();
+  nearbyCache.set(cat, request);
+  request.catch(() => nearbyCache.delete(cat));
+  return request;
+}
+
+function nearbyAddressDistrict(address) {
+  const tokens = String(address || '').trim().split(/\s+/);
+  const first = tokens[1] || '';
+  const second = tokens[2] || '';
+  if (/[시]$/.test(first) && /[구]$/.test(second)) return first + ' ' + second;
+  return /[시군구]$/.test(first) ? first : '';
+}
+function nearbyProvinceMatch(item, province) {
+  const wanted = String(province || '').trim();
+  if (!wanted) return true;
+  const aliases = NEARBY_PROVINCE_ALIASES[wanted] || [wanted];
+  const itemRegion = String(item.region || '').trim();
+  if (itemRegion && aliases.includes(itemRegion)) return true;
+  const address = String(item.address || '').trim();
+  return aliases.some(alias => address === alias || address.startsWith(alias + ' '));
+}
+function nearbyDistrictMatch(item, district) {
+  const wanted = String(district || '').replace(/\s+/g, ' ').trim();
+  if (!wanted) return true;
+  const address = String(item.address || '').trim();
+  const tokens = address.split(/\s+/);
+  const first = tokens[1] || '';
+  const second = tokens[2] || '';
+  const pair = /[시]$/.test(first) && /[구]$/.test(second) ? first + ' ' + second : '';
+  if (pair) return pair === wanted || pair.startsWith(wanted + ' ') || wanted.startsWith(pair + ' ');
+  if (first === wanted) return true;
+  const rowDistrict = String(item.district || '').trim();
+  if (!rowDistrict) return false;
+  return rowDistrict === wanted || rowDistrict.startsWith(wanted + ' ') || wanted.startsWith(rowDistrict + ' ') || rowDistrict === wanted.split(' ')[0];
+}
+function nearbyHasCoords(item) {
+  const lat = Number(item.lat), lng = Number(item.lng);
+  return item.lat !== null && item.lat !== '' && item.lng !== null && item.lng !== '' &&
+    Number.isFinite(lat) && Number.isFinite(lng) && lat >= 32.5 && lat <= 39.5 && lng >= 124 && lng <= 132.5;
+}
+function nearbySort(items, center) {
+  if (!center) return items.slice();
+  const [lat, lng] = center;
+  const scale = Math.cos(lat * Math.PI / 180);
+  return items.map(item => {
+    const key = nearbyHasCoords(item) ? (Number(item.lat) - lat) ** 2 + ((Number(item.lng) - lng) * scale) ** 2 : Infinity;
+    return { item, key };
+  }).sort((a, b) => a.key - b.key).map(entry => entry.item);
+}
+// 전국(중심 없음)처럼 넓은 범위는 한쪽 지역만 몰리지 않도록 고르게 띄엄띄엄 고른다.
+function nearbyStride(list, limit) {
+  if (list.length <= limit) return list.slice();
+  const picked = [];
+  for (let index = 0; index < limit; index++) picked.push(list[Math.floor(index * list.length / limit)]);
+  return picked;
+}
+function nearbyMatchesQuery(item, query) {
+  const word = String(query || '').trim().toLowerCase();
+  if (!word) return true;
+  return String(item.search || '').toLowerCase().includes(word);
+}
+function nearbyMoney(value) {
+  return value === null || value === undefined || !Number.isFinite(Number(value)) ? '가격 미기재' : Number(value).toLocaleString('ko-KR') + '원';
+}
+function nearbyShopPrices(shop) {
+  return (Array.isArray(shop.menus) ? shop.menus : []).map(menu => Number(menu.price)).filter(price => Number.isFinite(price) && price > 0);
+}
+function nearbyShopRange(shop) {
+  const prices = nearbyShopPrices(shop);
+  if (!prices.length) return '가격 미기재';
+  const low = Math.min(...prices), high = Math.max(...prices);
+  return low === high ? nearbyMoney(low) : nearbyMoney(low) + ' ~ ' + nearbyMoney(high);
+}
+function nearbyEnergyCards(row) {
+  return [...new Set(String(row.category || '').split(',').map(name => name.trim()).filter(Boolean))];
+}
+function openShopDetail(shop) {
+  const menus = Array.isArray(shop.menus) ? shop.menus : [];
+  const bullets = menus.map(menu => (menu.name || '메뉴') + ' · ' +
+    (menu.price === null && menu.rawPrice ? menu.rawPrice + ' · 확인 필요' : nearbyMoney(menu.price)));
+  openDetailSheet({
+    title: shop.name,
+    badge: shop.category || '착한가격업소',
+    badgeState: 'open',
+    type: '착한가격업소',
+    subtitle: shop.address,
+    sections: [
+      { label: '업소 정보', rows: [
+        ['지역', [shop.region, shop.district].filter(Boolean).join(' ')],
+        ['주소', shop.address],
+        ['메뉴', menus.length ? '메뉴 ' + menus.length + '개 · ' + nearbyShopRange(shop) : '등록된 메뉴 정보 없음'],
+      ] },
+      { label: '메뉴·가격', bullets: bullets.slice(0, 60), copy: menus.length ? '방문 전 가격과 영업 여부를 확인해 주세요.' : '' },
+    ],
+    footnote: '행정안전부·지방자치단체 착한가격업소 공개자료 기준입니다. 방문 전 현재 가격과 영업 여부를 확인하세요.',
+    actions: group => {
+      mapLinks(group, [shop.name, shop.address].filter(Boolean).join(' '));
+    },
+  });
+}
+function facilityWeekendHours(f) {
+  const closed = String(f.closed || '').replace(/\s/g, '').split(/[+,/·]/);
+  const allWeekend = /주말|토요일[~∼–-]일요일|토[~∼–-]일/.test(f.closed || '')
+    || (closed.some(day => /^토(요일)?$/.test(day)) && closed.some(day => /^일(요일)?$/.test(day)));
+  return allWeekend ? '' : hoursPair(f.weekend);
+}
+function facilityFeeText(f) {
+  if (f.cost === 'free') return '무료';
+  if (f.cost === 'unknown') return '공식 안내 확인';
+  const amounts = String(f.fee || '').match(/^([\d,]+)(?:\s*[~～–-]\s*([\d,]+))?\s*(?:원)?$/);
+  const fee = amounts
+    ? amounts.slice(1).filter(Boolean).map(value => Number(value.replaceAll(',', '')).toLocaleString('ko-KR')).join('~') + '원' : String(f.fee || '');
+  if (!fee || /^(0|0원|무료)$/.test(fee)) return '유료 · 금액 확인';
+  const basis = /^\d+(?:\.\d+)?$/.test(f.feeHours || '') && Number(f.feeHours) > 0 ? f.feeHours + '시간 기준' : '';
+  return [fee, basis].filter(Boolean).join(' · ');
+}
+function openFacilityDetail(f) {
+  openDetailSheet({
+    title: f.name,
+    badge: f.cost === 'free' ? '무료' : f.cost === 'paid' ? '유료' : '요금 확인',
+    badgeState: 'open',
+    type: f.category || '공공시설·대관',
+    subtitle: f.address,
+    sections: [
+      { label: '이용 정보', rows: [
+        ['주소', f.address], ['이용료', facilityFeeText(f)], ['평일 개방', hoursPair(f.weekday)], ['주말 개방', facilityWeekendHours(f)],
+        ['휴관일', f.closed], ['수용 인원', Number(f.capacity) > 0 ? Number(f.capacity).toLocaleString('ko-KR') + '명' : ''],
+        ['시설 안내', f.amenities], ['신청 방법', f.booking],
+      ] },
+      { label: '기관 정보', rows: [
+        ['관리 기관', [f.operator, f.department].filter(Boolean).join(' ')], ['전화', f.phone], ['홈페이지', f.website], ['기준일', f.reference],
+      ] },
+    ],
+    footnote: '휴관일, 이용 자격과 예약 가능 여부는 운영기관에서 확인하세요.',
+    actions: group => {
+      if (/^https?:\/\//i.test(f.website || '')) link(group, '운영기관 홈페이지 ↗', f.website);
+      telLink(group, f.phone, '전화 문의');
+      mapLinks(group, [f.name, f.address].filter(Boolean).join(' '));
+    },
+  });
+}
+
+function nearbyItems(cat, payload) {
+  if (nearbyItemCache.has(cat)) return nearbyItemCache.get(cat);
+  const rows = (payload && payload.rows) || [];
+  let items = [];
+  if (cat === 'shops') {
+    items = rows.map((row, index) => ({
+      cat, id: 'shops:' + (row.id || index), name: row.name || '', address: row.address || '',
+      lat: row.lat, lng: row.lng, badge: row.category || '착한가격업소', region: row.region || '', district: row.district || '',
+      search: [row.name, row.address, row.category].filter(Boolean).join(' ').toLowerCase(),
+      facts: [
+        ['지역', [row.region, row.district].filter(Boolean).join(' ')],
+        ['최저가', nearbyMoney(nearbyShopPrices(row).length ? Math.min(...nearbyShopPrices(row)) : null)],
+        ['메뉴', (row.menus || []).length ? '메뉴 ' + row.menus.length + '개 · ' + nearbyShopRange(row) : '등록된 메뉴 정보 없음'],
+      ],
+      detail: () => openShopDetail(row),
+      raw: row,
+    }));
+  } else if (cat === 'parking') {
+    items = rows.map((row, index) => ({
+      cat, id: 'parking:' + index, name: row.name || '', address: row.address || '',
+      lat: row.lat, lng: row.lng, badge: '공영주차장', region: row.region || '', district: nearbyAddressDistrict(row.address),
+      search: [row.name, row.address, row.operator].filter(Boolean).join(' ').toLowerCase(),
+      facts: [['요금', parkingFeeText(row)], ['운영', parkingHoursText(row)], ['전화', row.phone]],
+      detail: () => openAmenityDetail(row, 'parking'),
+      raw: row,
+    }));
+  } else if (cat === 'toilets') {
+    items = rows.map((row, index) => ({
+      cat, id: 'toilets:' + index, name: row.name || '', address: row.address || '',
+      lat: row.lat, lng: row.lng, badge: '공중화장실', region: row.region || '', district: nearbyAddressDistrict(row.address),
+      search: [row.name, row.address, row.operator].filter(Boolean).join(' ').toLowerCase(),
+      facts: [['개방 시간', row.hours || '현장 확인'], ['장애인용', row.accessible ? '설치됨' : '정보 없음'], ['전화', row.phone]],
+      detail: () => openAmenityDetail(row, 'toilets'),
+      raw: row,
+    }));
+  } else if (cat === 'facilities') {
+    items = rows.map((row, index) => ({
+      cat, id: 'facilities:' + (row.id || index), name: row.name || '', address: row.address || '',
+      lat: row.lat, lng: row.lng, badge: row.category || '공공시설', region: row.region || '', district: row.district || '',
+      search: [row.name, row.place, row.category, row.address, row.region, row.district].filter(Boolean).join(' ').toLowerCase().replaceAll('배드맨턴', '배드민턴'),
+      facts: [['평일', hoursPair(row.weekday)], ['주말', facilityWeekendHours(row)], ['이용료', facilityFeeText(row)], ['전화', row.phone]],
+      detail: () => openFacilityDetail(row),
+      raw: row,
+    }));
+  } else if (cat === 'energy') {
+    items = rows.map((row, index) => {
+      const cards = nearbyEnergyCards(row);
+      return {
+        cat, id: 'energy:' + index, name: row.name || '', address: row.address || '',
+        lat: row.lat, lng: row.lng, badge: cards.length ? '에너지바우처 · ' + cards[0] : '에너지바우처 가맹점',
+        region: '', district: nearbyAddressDistrict(row.address),
+        search: [row.name, row.address, row.category].filter(Boolean).join(' ').toLowerCase(),
+        facts: [['취급 카드', cards.join(' · ')], ['전화', row.phone]],
+        detail: () => openEnergyDetail(row),
+        raw: row,
+      };
+    });
+  } else if (cat === 'rental') {
+    items = rows.map((row, index) => ({
+      cat, id: 'rental:' + index, name: row.name || '', address: row.address || '',
+      lat: row.lat, lng: row.lng, badge: '물품 대여' + (row.category ? ' · ' + row.category : ''),
+      region: row.region || '', district: nearbyAddressDistrict(row.address),
+      search: [row.name, row.operator, row.address, row.category].filter(Boolean).join(' ').toLowerCase(),
+      facts: [['운영 기관', row.operator], ['이용료', row.fee], ['신청', row.method]],
+      detail: () => openRentalDetail(row),
+      raw: row,
+    }));
+  }
+  nearbyItemCache.set(cat, items);
+  return items;
+}
+
+function mountSubApp(parent, app, title, params, hooks) {
+  const frame = element('iframe', '', parent);
+  frame.title = title;
+  const search = new URLSearchParams(params || undefined);
+  search.set('hub', '1');
+  frame.src = app + '/?' + search.toString();
+  const options = hooks || {};
+  const resize = () => { try { frame.style.height = Math.max(540, frame.contentDocument.body.scrollHeight) + 'px'; } catch (error) {} };
+  frame.onload = () => {
+    frameObserver?.disconnect();
+    if (!frame.isConnected || !frame.contentDocument?.body) return;
+    frame.contentDocument.body.dataset.hub = 'true';
+    if (options.bodyClass) frame.contentDocument.body.classList.add(options.bodyClass);
+    var frameNight = document.documentElement.getAttribute('data-night') === '1';
+    if (frameNight) frame.contentDocument.documentElement.setAttribute('data-night', '1');
+    else frame.contentDocument.documentElement.removeAttribute('data-night');
+    const theme = frame.contentDocument.createElement('link');
+    theme.rel = 'stylesheet';
+    theme.href = '../hub.css';
+    frame.contentDocument.head.append(theme);
+    // 1.1.11 — 카드 액션 버튼 규격(38px 알약)은 hub.css 뒤에 와야 최종값이 된다.
+    const buttons = frame.contentDocument.createElement('link');
+    buttons.rel = 'stylesheet';
+    buttons.href = '../buttons.css';
+    frame.contentDocument.head.append(buttons);
+    styleSelectMenus(frame.contentDocument);
+    // 임베드 화면은 iframe 높이를 내용 높이에 맞추므로, iframe 안의 <dialog>는
+    // iframe 전체(수천 px) 기준으로 가운데 정렬돼 화면 밖에 뜬다. 열릴 때 보이는 위치로 옮긴다.
+    const dialogProto = frame.contentWindow && frame.contentWindow.HTMLDialogElement && frame.contentWindow.HTMLDialogElement.prototype;
+    if (dialogProto && !dialogProto.gonggongmoaPatched) {
+      const showModal = dialogProto.showModal;
+      dialogProto.showModal = function () {
+        showModal.call(this);
+        const frameRect = frame.getBoundingClientRect();
+        const header = document.querySelector('.app-header');
+        const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+        const nav = document.querySelector('.mobile-nav');
+        const navRect = nav ? nav.getBoundingClientRect() : null;
+        const navTop = navRect && navRect.height ? navRect.top : window.innerHeight;
+        const topPx = Math.round(Math.max(0, headerBottom + 10 - frameRect.top));
+        this.style.position = 'fixed';
+        this.style.top = topPx + 'px';
+        this.style.bottom = 'auto';
+        this.style.left = '50%';
+        this.style.margin = '0';
+        this.style.transform = 'translateX(-50%)';
+        this.style.maxHeight = Math.max(220, Math.round(navTop - headerBottom - 20)) + 'px';
+        this.style.overflow = 'auto';
+      };
+      dialogProto.gonggongmoaPatched = true;
+    }
+    frameObserver = new ResizeObserver(resize);
+    frameObserver.observe(frame.contentDocument.body);
+    resize();
+    if (typeof options.onReady === 'function') {
+      try { options.onReady(frame); } catch (error) {}
+    }
+  };
+  return frame;
+}
+
+function nearbyHash(state) {
+  const params = new URLSearchParams();
+  if (state.filter && state.filter !== 'all') params.set('filter', state.filter);
+  if (state.view === 'list') params.set('view', 'list');
+  if (state.query) params.set('query', state.query);
+  if (state.free) params.set('free', '1');
+  const query = params.toString();
+  return 'nearby' + (query ? '?' + query : '');
+}
+function nearbyBalancePools(pools, limit) {
+  // 전체 지도: 카테고리별로 가까운 곳부터 고르게 돌아가며 최대 80곳.
+  // 좌표가 없어 주소 지오코딩이 필요한 착한가격(10)·물품대여(4)는 상한을 둔다.
+  const caps = { shops: 10, rental: 4 };
+  const picked = [];
+  let round = 0;
+  while (picked.length < limit) {
+    let added = false;
+    for (const cat of NEARBY_ORDER) {
+      if (picked.length >= limit) break;
+      const pool = pools[cat] || [];
+      const max = Math.min(pool.length, caps[cat] || Infinity);
+      if (round < max) { picked.push(pool[round]); added = true; }
+    }
+    if (!added) break;
+    round++;
+  }
+  return picked;
+}
+function nearbyCard(item, parent) {
+  const card = element('article', '', parent);
+  card.className = 'nearby-card';
+  const top = element('div', '', card);
+  top.className = 'nearby-card-top';
+  element('span', item.badge || NEARBY_LABELS[item.cat] || '주변', top).className = 'nearby-card-badge';
+  const area = item.district || nearbyAddressDistrict(item.address);
+  if (area) element('span', area, top).className = 'nearby-card-area';
+  element('h3', item.name, card).className = 'nearby-card-title';
+  if (item.address) element('p', item.address, card).className = 'nearby-card-address';
+  const facts = (item.facts || []).filter(([, value]) => value !== undefined && value !== null && String(value).trim());
+  if (facts.length) {
+    const list = element('dl', '', card);
+    list.className = 'nearby-card-facts';
+    for (const [label, value] of facts.slice(0, 4)) {
+      const group = element('div', '', list);
+      element('dt', label, group);
+      element('dd', String(value), group);
+    }
+  }
+  const actions = element('div', '', card);
+  actions.className = 'nearby-card-actions';
+  detailButton(actions, () => item.detail(), '상세보기');
+  mapLinks(actions, [item.name, item.address].filter(Boolean).join(' '));
+  return card;
+}
+
+function nearbyView(section) {
+  section.classList.add('nearby-view');
+  const state = {
+    filter: NEARBY_FILTER_KEYS.includes(nearbyRoute.filter) ? nearbyRoute.filter : 'all',
+    view: nearbyRoute.view === 'list' ? 'list' : 'map',
+    query: nearbyRoute.query || '',
+    free: Boolean(nearbyRoute.free),
+    origin: null,
+  };
+  const payloads = new Map();
+  let mapRequest = 0;
+  let listRequest = 0;
+  let listFilter = null;
+
+  function syncHash() {
+    nearbyRoute = { filter: state.filter, view: state.view, query: state.query, free: state.free };
+    try { history.replaceState(null, '', '#' + nearbyHash(state)); } catch (error) {}
+  }
+  function scopeLabel() {
+    if (state.origin && !region.value && !currentDistrict()) return '내 위치 주변';
+    return headerRegionText(true) + ' 기준';
+  }
+  function paintScope(extra) {
+    scopeNote.textContent = scopeLabel() + (extra ? ' · ' + extra : '');
+  }
+
+  // 상단 필터 칩
+  const chips = element('div', '', section);
+  chips.className = 'nearby-chips';
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', '주변 장소 분류');
+  const chipButtons = new Map();
+  for (const [key, label] of NEARBY_FILTERS) {
+    const chip = element('button', label, chips);
+    chip.type = 'button';
+    chip.dataset.filter = key;
+    chip.setAttribute('aria-pressed', String(key === state.filter));
+    chip.onclick = () => { if (state.filter !== key) switchFilter(key); };
+    chipButtons.set(key, chip);
+  }
+  // 보기 전환(지도 | 목록) + 현재 기준 안내
+  const toolbar = element('div', '', section);
+  toolbar.className = 'nearby-toolbar';
+  const toggle = GonggongmoaMap.createToggle(toolbar, view => {
+    state.view = view === 'list' ? 'list' : 'map';
+    syncHash();
+    if (state.view === 'list') showList(); else showMap();
+  }, { label: '지도·목록 보기', order: ['map', 'list'], initial: state.view });
+  const scopeNote = element('p', '', toolbar);
+  scopeNote.className = 'nearby-scope';
+  scopeNote.setAttribute('role', 'status');
+
+  const mapHost = element('div', '', section);
+  mapHost.className = 'mv-host nearby-map-host';
+  const listHost = element('div', '', section);
+  listHost.className = 'nearby-list';
+  listHost.hidden = state.view !== 'list';
+
+  const mapView = GonggongmoaMap.createView({
+    host: mapHost,
+    mapLabel: '주변 지도',
+    center: async () => state.origin || await mapCenterFor(region.value, currentDistrict()),
+    toast: message => toast(message),
+    emptyText: '이 조건에 주변 장소가 없어요.',
+    onLocate: (lat, lng) => {
+      state.origin = [lat, lng];
+      if (state.view === 'map') refreshMap();
+    },
+  });
+
+  async function loadCats(cats) {
+    await Promise.all(cats.map(async cat => {
+      try { payloads.set(cat, await nearbyLoad(cat)); }
+      catch (error) { payloads.set(cat, null); }
+    }));
+  }
+  function poolFor(cat, center, district) {
+    const payload = payloads.get(cat);
+    if (!payload) return [];
+    const wantedDistrict = district === undefined ? currentDistrict() : district;
+    const items = nearbyItems(cat, payload).filter(item =>
+      nearbyProvinceMatch(item, region.value) &&
+      nearbyDistrictMatch(item, wantedDistrict) &&
+      nearbyMatchesQuery(item, state.query) &&
+      (!state.free || cat !== 'facilities' || item.raw.cost === 'free'));
+    return nearbySort(items, center);
+  }
+  async function buildMap() {
+    const cats = state.filter === 'all' ? NEARBY_ORDER : [state.filter];
+    await loadCats(cats);
+    if (!section.isConnected) return null;
+    const center = state.origin || await mapCenterFor(region.value, currentDistrict());
+    const pools = {};
+    let total = 0;
+    for (const cat of cats) {
+      const list = poolFor(cat, center);
+      pools[cat] = list;
+      total += list.length;
+    }
+    const limit = GonggongmoaMap.PIN_LIMIT || 80;
+    let items;
+    if (cats.length === 1) {
+      items = center ? pools[cats[0]].slice(0, limit) : nearbyStride(pools[cats[0]], limit);
+    } else if (center) {
+      items = nearbyBalancePools(pools, limit);
+    } else {
+      const sampled = {};
+      for (const cat of cats) sampled[cat] = nearbyStride(pools[cat], 30);
+      items = nearbyBalancePools(sampled, limit);
+    }
+    return { items, total };
+  }
+  async function refreshMap() {
+    const requestId = ++mapRequest;
+    const cats = state.filter === 'all' ? NEARBY_ORDER : [state.filter];
+    const missing = cats.some(cat => !payloads.has(cat));
+    paintScope(missing ? '불러오는 중…' : '');
+    const built = await buildMap();
+    if (!built || requestId !== mapRequest || !section.isConnected || state.view !== 'map') return;
+    const failed = cats.filter(cat => !payloads.get(cat));
+    paintScope(failed.length ? '일부 정보를 불러오지 못했어요' : '');
+    mapView.setItems(built.items, { total: built.total });
+  }
+  function showMap() {
+    mapHost.hidden = false;
+    listHost.hidden = true;
+    mapView.show();
+    refreshMap();
+  }
+  function showList() {
+    mapHost.hidden = true;
+    listHost.hidden = false;
+    mapView.hide();
+    renderList();
+  }
+  function switchFilter(key) {
+    state.filter = key;
+    state.query = '';
+    state.free = false;
+    for (const [name, chip] of chipButtons) chip.setAttribute('aria-pressed', String(name === key));
+    syncHash();
+    if (state.view === 'list') { listFilter = null; renderList(); }
+    else refreshMap();
+  }
+  function mountNearbyFrame(filter) {
+    const app = filter === 'shops' ? 'goodprice' : 'public-facilities';
+    const params = new URLSearchParams();
+    if (region.value) {
+      params.set('province', region.value);
+      params.set('provinceFull', fullNameOf(region.value));
+    }
+    if (currentDistrict()) params.set('district', currentDistrict());
+    if (state.query) params.set('query', state.query);
+    if (filter === 'facilities' && state.free) params.set('free', '1');
+    mountSubApp(listHost, app, filter === 'shops' ? '착한가격' : '공공시설·대관', params, filter === 'shops' ? {
+      bodyClass: 'in-nearby-list',
+      onReady: frame => {
+        if (savedRequest) {
+          savedRequest = false;
+          try { frame.contentDocument.getElementById('saved')?.click(); } catch (error) {}
+        }
+      },
+    } : { bodyClass: 'in-nearby-list' });
+  }
+  function widenBox(host, filter, payload) {
+    const box = element('div', '', host);
+    box.className = 'nearby-empty';
+    element('p', filter === 'all' ? '선택한 동네에 표시할 주변 장소가 없습니다.' : '선택한 동네에 표시할 ' + NEARBY_LABELS[filter] + ' 정보가 없습니다.', box);
+    if (region.value && currentDistrict() && payload) {
+      const wider = nearbyItems(filter, payload).filter(item => nearbyProvinceMatch(item, region.value) && nearbyMatchesQuery(item, state.query)).length;
+      if (wider > 0) {
+        const button = element('button', fullNameOf(region.value) + ' 전체에서 ' + wider.toLocaleString('ko-KR') + '곳 보기', box);
+        button.type = 'button';
+        button.className = 'nearby-widen';
+        button.onclick = () => applyRegionPick(region.value, '');
+      }
+    }
+    return box;
+  }
+  function renderFilterList(host, filter, payload, center, requestId) {
+    if (requestId !== listRequest || !section.isConnected) return;
+    const base = nearbyItems(filter, payload).filter(item =>
+      nearbyProvinceMatch(item, region.value) && nearbyDistrictMatch(item, currentDistrict()));
+    const controls = element('div', '', host);
+    controls.className = 'nearby-list-controls';
+    const search = element('input', '', controls);
+    search.type = 'search';
+    search.value = state.query;
+    search.placeholder = filter === 'energy' ? '가맹점명·주소 검색' : filter === 'rental' ? '물품 이름·기관 검색' : '이름·주소 검색';
+    search.setAttribute('aria-label', search.placeholder);
+    let cardSelect = null;
+    if (filter === 'energy') {
+      cardSelect = element('select', '', controls);
+      cardSelect.setAttribute('aria-label', '카드사');
+      cardSelect.add(new Option('전체 카드사', ''));
+      const cards = [...new Set(base.flatMap(item => nearbyEnergyCards(item.raw)))].sort((a, b) => a.localeCompare(b, 'ko'));
+      for (const name of cards) cardSelect.add(new Option(name, name));
+    }
+    const count = element('p', '', host);
+    count.className = 'nearby-count';
+    count.setAttribute('role', 'status');
+    const results = element('div', '', host);
+    results.className = 'nearby-cards';
+    const footer = element('div', '', host);
+    footer.className = 'nearby-list-footer';
+    if (filter === 'energy' && payload.total) {
+      element('p', '웹에서는 수록된 표본 ' + (payload.rows || []).length.toLocaleString('ko-KR') + '곳' +
+        (payload.checkedDate ? '(기준일 ' + payload.checkedDate + ')' : '') + '만 보여 드려요. 전체 ' +
+        Number(payload.total).toLocaleString('ko-KR') + '곳 조회는 공공모아 앱에서 할 수 있어요.', footer).className = 'nearby-note';
+    }
+    if (filter === 'rental') {
+      link(footer, '공유누리 전국 물품 대여 검색 ↗', 'https://www.eshare.go.kr/UserPortal/adv/resources/AdvEsSearchResourcesMainView.do?rsrcClsCd=020000');
+    }
+    const more = element('button', '더 보기', host);
+    more.type = 'button';
+    more.className = 'nearby-more';
+    more.hidden = true;
+    const emptyHost = element('div', '', host);
+    let limit = 30;
+    function paint() {
+      const word = search.value.trim().toLowerCase();
+      const card = cardSelect ? cardSelect.value : '';
+      let list = base.filter(item => (!word || item.search.includes(word)) && (!card || nearbyEnergyCards(item.raw).includes(card)));
+      list = nearbySort(list, center);
+      count.textContent = list.length ? list.length.toLocaleString('ko-KR') + '곳' : '조건에 맞는 장소가 없습니다.';
+      results.replaceChildren();
+      for (const item of list.slice(0, limit)) nearbyCard(item, results);
+      more.hidden = list.length <= limit;
+      emptyHost.replaceChildren();
+      if (!list.length) widenBox(emptyHost, filter, payload);
+    }
+    search.oninput = () => {
+      state.query = search.value.trim();
+      syncHash();
+      limit = 30;
+      paint();
+    };
+    if (cardSelect) cardSelect.onchange = () => { limit = 30; paint(); };
+    more.onclick = () => { limit += 30; paint(); };
+    paint();
+  }
+  function renderAllList(host, center, requestId) {
+    if (requestId !== listRequest || !section.isConnected) return;
+    const groups = [];
+    const emptyCats = [];
+    for (const cat of NEARBY_ORDER) {
+      const payload = payloads.get(cat);
+      if (!payload) continue;
+      const items = poolFor(cat, center);
+      if (items.length) groups.push({ cat, items });
+      else emptyCats.push(cat);
+    }
+    if (!groups.length) {
+      widenBox(host, state.filter, payloads.get(state.filter === 'all' ? 'parking' : state.filter));
+      return;
+    }
+    element('p', '분류를 고르면 전체 목록을 볼 수 있어요. 지도에서는 가까운 곳부터 최대 80곳을 보여 드려요.', host).className = 'nearby-note';
+    for (const { cat, items } of groups) {
+      const group = element('section', '', host);
+      group.className = 'nearby-group';
+      const head = element('div', '', group);
+      head.className = 'nearby-group-head';
+      const title = element('h3', '', head);
+      element('span', NEARBY_LABELS[cat], title);
+      element('small', items.length.toLocaleString('ko-KR') + '곳', title);
+      const all = element('button', '전체 목록', head);
+      all.type = 'button';
+      all.className = 'nearby-group-more';
+      all.setAttribute('aria-label', NEARBY_LABELS[cat] + ' 전체 목록 보기');
+      all.onclick = () => switchFilter(cat);
+      const rows = element('div', '', group);
+      rows.className = 'nearby-rows';
+      for (const item of items.slice(0, 3)) {
+        const row = element('button', '', rows);
+        row.type = 'button';
+        row.className = 'nearby-row';
+        element('span', item.badge || NEARBY_LABELS[cat], row).className = 'nearby-row-badge';
+        const body = element('span', '', row);
+        body.className = 'nearby-row-body';
+        element('strong', item.name, body);
+        element('span', item.address || '', body).className = 'nearby-row-address';
+        row.setAttribute('aria-label', item.name + ' 상세 보기');
+        row.onclick = () => item.detail();
+      }
+    }
+    if (emptyCats.length) {
+      element('p', '이 지역에 수록된 곳이 없는 분류: ' + emptyCats.map(cat => NEARBY_LABELS[cat]).join(' · '), host).className = 'nearby-note nearby-note-muted';
+    }
+  }
+  function renderList() {
+    if (listFilter === state.filter) return;
+    listFilter = state.filter;
+    const requestId = ++listRequest;
+    const filter = state.filter;
+    frameObserver?.disconnect();
+    listHost.replaceChildren();
+    paintScope('');
+    if (filter === 'shops' || filter === 'facilities') {
+      mountNearbyFrame(filter);
+      return;
+    }
+    const loading = element('p', '주변 정보를 불러오는 중입니다.', listHost);
+    loading.className = 'nearby-loading';
+    loading.setAttribute('role', 'status');
+    const cats = filter === 'all' ? NEARBY_ORDER : [filter];
+    loadCats(cats).then(async () => {
+      if (requestId !== listRequest || !section.isConnected) return;
+      loading.remove();
+      if (filter === 'all' && cats.some(cat => !payloads.get(cat))) {
+        paintScope('일부 정보를 불러오지 못했어요');
+      }
+      if (filter !== 'all' && !payloads.get(filter)) {
+        const failed = element('p', '정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', listHost);
+        failed.className = 'nearby-empty';
+        return;
+      }
+      const center = state.origin || await mapCenterFor(region.value, currentDistrict());
+      if (requestId !== listRequest || !section.isConnected) return;
+      if (filter === 'all') renderAllList(listHost, center, requestId);
+      else renderFilterList(listHost, filter, payloads.get(filter), center, requestId);
+    });
+  }
+
+  syncHash();
+  paintScope('');
+  if (state.view === 'list') showList();
+  else showMap();
+}
+
 function pageHeading(parent, name, key) {
   const heading = element('h2', '', parent);
   heading.className = 'page-heading';
@@ -3434,9 +4154,10 @@ function openSearchSheet() {
       chips.className = 'sheet-chips';
       chips.setAttribute('role', 'group');
       chips.setAttribute('aria-label', '검색 대상');
-      for (const [key, label] of [['events', '행사'], ['shops', '착한가격'], ['spaces', '시설'], ['classes', '강좌'], ['support', '지원사업']]) {
+      for (const [key, label] of [['events', '행사'], ['shops', '착한가격'], ['facilities', '시설'], ['classes', '강좌'], ['support', '지원사업']]) {
         const chip = element('button', label, chips);
         chip.type = 'button';
+        chip.dataset.scope = key;
         chip.setAttribute('aria-pressed', String(key === scope));
         chip.onclick = () => {
           scope = key;
@@ -3449,7 +4170,10 @@ function openSearchSheet() {
         const query = input.value.trim();
         if (!query) { input.focus(); return; }
         closeSheet();
-        const hash = scope + '?' + new URLSearchParams({ query }).toString();
+        const params = new URLSearchParams({ query }).toString();
+        const hash = (scope === 'shops' || scope === 'facilities')
+          ? 'nearby?filter=' + scope + '&view=list&' + params
+          : scope + '?' + params;
         if (location.hash === '#' + hash) selectTab(); else location.hash = hash;
       };
       setTimeout(() => input.focus(), 80);
@@ -3534,17 +4258,6 @@ function supportHubView(section) {
     ['스포츠강좌이용권 시설', '#support?mode=sports'],
   ]);
   refreshAlerts();
-}
-function spacesHubView(section) {
-  section.classList.add('hub-view', 'spaces-hub');
-  hubHeader(section, '생활시설', '주차장·화장실·공공시설을 한곳에서 찾아보세요');
-  const grid = element('div', '', section);
-  grid.className = 'hub-grid';
-  hubTile(grid, { href: '#convenience?kind=parking', icon: 'convenience', title: '공영주차장', desc: '요금·운영 시간·위치 확인' });
-  hubTile(grid, { href: '#convenience?kind=toilets', icon: 'convenience', title: '공중화장실', desc: '개방 시간·장애인용 화장실 정보' });
-  hubTile(grid, { href: '#spaces?mode=facility', icon: 'spaces', title: '공공시설·대관', desc: '체육관·회의실·교육실 이용 안내' });
-  hubTile(grid, { href: '#spaces?mode=rental', icon: 'rental', title: '물품 대여', desc: '생활용품·공구 빌리기' });
-  hubLinkRow(section, [['무료 공공시설', '#spaces?free']]);
 }
 function eventsHubView(section) {
   section.classList.add('hub-view', 'events-hub');
@@ -3982,7 +4695,9 @@ function openSavedSheet() {
       shopRow.onclick = () => {
         savedRequest = true;
         closeSheet();
-        if (tab === 'shops') selectTab(); else location.hash = 'shops';
+        const target = 'nearby?filter=shops&view=list';
+        if (location.hash.slice(1) === target || (tab === 'nearby' && nearbyRoute.filter === 'shops' && nearbyRoute.view === 'list')) selectTab();
+        else location.hash = target;
       };
     },
   });
@@ -4025,11 +4740,8 @@ function render() {
   frameObserver?.disconnect();
   view.replaceChildren();
   syncHeader();
+  const active = ({ classes: 'events', free: 'home', all: 'home', training: 'support' }[tab] || tab);
   for (const button of document.querySelectorAll('[data-panel]')) {
-    const inChips = Boolean(button.closest('.tab-chips'));
-    const active = inChips
-      ? ({ free: 'home', all: 'home', training: 'support' }[tab] || tab)
-      : ({ classes: 'events', convenience: 'spaces', all: 'home', free: 'home', training: 'support' }[tab] || tab);
     if (button.dataset.panel === active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
@@ -4037,13 +4749,11 @@ function render() {
   const section = element('section', '', view);
   section.className = 'content service-page';
   if (tab === 'all') { categoryGrid(section, false); return; }
-  // 1.1.16 — 중분류 허브: 지원사업·생활시설·행사·강좌는 목록 전에 중분류 카드를 먼저 보여 준다.
+  // 1.1.16 — 중분류 허브(지원사업·행사·강좌)는 유지하고, 생활시설은 1.1.18 주변 탭으로 합쳤다.
   if (tab === 'support' && supportHub) { supportHubView(section); return; }
-  if (tab === 'spaces' && spacesHub) { spacesHubView(section); return; }
   if (tab === 'events' && eventsHub) { eventsHubView(section); return; }
+  if (tab === 'nearby') { nearbyView(section); return; }
   const hashParams = new URLSearchParams(location.hash.slice(1).split('?')[1] || '');
-  if (tab === 'spaces' && !spacesHub) backBar(section, '생활시설', '#spaces');
-  if (tab === 'convenience') backBar(section, '생활시설', '#spaces');
   if (tab === 'events' && !eventsHub) backBar(section, '행사·강좌', '#events');
   if (tab === 'classes' && hashParams.get('from') === 'hub') backBar(section, '행사·강좌', '#events');
   if (['events', 'classes'].includes(tab)) {
@@ -4052,105 +4762,29 @@ function render() {
       ['강좌·체험', '#classes', tab === 'classes'],
     ]);
   }
-  if (['spaces', 'convenience'].includes(tab)) {
-    serviceLinks(section, '생활시설', [
-      ['공공시설', freeOnly && tab === 'spaces' ? '#spaces?free' : '#spaces', tab === 'spaces' && !rentalMode],
-      ['물품 대여', '#spaces?mode=rental', tab === 'spaces' && rentalMode],
-      ['생활편의', '#convenience', tab === 'convenience'],
-    ]);
-  }
-  if (tab === 'spaces') {
-    if (rentalMode) { showRentals(section); return; }
-  }
-  if (embed[tab]) {
-    const frame = element('iframe', '', section);
-    frame.title = titles[tab];
-    const params = new URLSearchParams({hub: '1', province: eventAllRegions ? '' : region.value,
-      provinceFull: eventAllRegions ? '' : (fullNames[provinceNames.indexOf(region.value)] || '')});
+  if (tab === 'events') {
+    // 1.1.16 — 홈 미리보기에서 곧 시작하는 행사를 눌러 들어오면 행사 탭도 '예정된 행사'로 맞춘다.
+    const params = new URLSearchParams();
+    if (!eventAllRegions && region.value) {
+      params.set('province', region.value);
+      params.set('provinceFull', fullNameOf(region.value) || '');
+    }
     if (!eventAllRegions && currentDistrict()) params.set('district', currentDistrict());
     if (freeOnly) params.set('free', '1');
     if (providerQuery) params.set('query', providerQuery);
-    frame.src = embed[tab] + '/?' + params;
-    const resize = () => { frame.style.height = Math.max(540, frame.contentDocument.body.scrollHeight) + 'px'; };
-    frame.onload = () => {
-      frameObserver?.disconnect();
-      if (!frame.isConnected || !frame.contentDocument?.body) return;
-      frame.contentDocument.body.dataset.hub = 'true';
-      var frameNight = document.documentElement.getAttribute('data-night') === '1';
-      if (frameNight) frame.contentDocument.documentElement.setAttribute('data-night', '1');
-      else frame.contentDocument.documentElement.removeAttribute('data-night');
-      const theme = frame.contentDocument.createElement('link');
-      theme.rel = 'stylesheet';
-      theme.href = '../hub.css';
-      frame.contentDocument.head.append(theme);
-      // 1.1.11 — 카드 액션 버튼 규격(38px 알약)은 hub.css 뒤에 와야 최종값이 된다.
-      const buttons = frame.contentDocument.createElement('link');
-      buttons.rel = 'stylesheet';
-      buttons.href = '../buttons.css';
-      frame.contentDocument.head.append(buttons);
-      styleSelectMenus(frame.contentDocument);
-      // 1.1.16 — 홈 미리보기에서 곧 시작하는 행사를 눌러 들어오면 행사 탭도 '예정된 행사'로 맞춘다.
-      if (eventStageFuture && embed[tab] === 'local-events') {
-        try { frame.contentDocument.querySelector('[data-stage="future"]')?.click(); } catch (error) {}
-      }
-      if (savedRequest && embed[tab] === 'goodprice') {
-        savedRequest = false;
-        try { frame.contentDocument.getElementById('saved')?.click(); } catch (error) {}
-      }
-      // 임베드 화면은 iframe 높이를 내용 높이에 맞추므로, iframe 안의 <dialog>는
-      // iframe 전체(수천 px) 기준으로 가운데 정렬돼 화면 밖에 뜬다. 열릴 때 보이는 위치로 옮긴다.
-      const dialogProto = frame.contentWindow && frame.contentWindow.HTMLDialogElement && frame.contentWindow.HTMLDialogElement.prototype;
-      if (dialogProto && !dialogProto.gonggongmoaPatched) {
-        const showModal = dialogProto.showModal;
-        dialogProto.showModal = function () {
-          showModal.call(this);
-          const frameRect = frame.getBoundingClientRect();
-          const header = document.querySelector('.app-header');
-          const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
-          const nav = document.querySelector('.mobile-nav');
-          const navRect = nav ? nav.getBoundingClientRect() : null;
-          const navTop = navRect && navRect.height ? navRect.top : window.innerHeight;
-          // 메인 화면의 붙박이 헤더 아래·하단 탭 위에 오도록 iframe 안좌표로 바꾼다(스크롤 위치와 무관).
-          const topPx = Math.round(Math.max(0, headerBottom + 10 - frameRect.top));
-          this.style.position = 'fixed';
-          this.style.top = topPx + 'px';
-          this.style.bottom = 'auto';
-          this.style.left = '50%';
-          this.style.margin = '0';
-          this.style.transform = 'translateX(-50%)';
-          this.style.maxHeight = Math.max(220, Math.round(navTop - headerBottom - 20)) + 'px';
-          this.style.overflow = 'auto';
-        };
-        dialogProto.gonggongmoaPatched = true;
-      }
-      frameObserver = new ResizeObserver(resize);
-      frameObserver.observe(frame.contentDocument.body);
-      resize();
-    };
+    mountSubApp(section, embed.events, titles.events, params, {
+      onReady: frame => {
+        if (eventStageFuture) {
+          try { frame.contentDocument.querySelector('[data-stage="future"]')?.click(); } catch (error) {}
+        }
+      },
+    });
     return;
   }
   if (tab === 'classes') list(tab, section);
   if (tab === 'support') support(section);
   if (tab === 'free') free(section);
-  if (tab === 'training') {
-    trainingOpenings(section, providerQuery);
-  }
-  if (tab === 'convenience') {
-    const options = element('div', '', section);
-    options.className = 'controls';
-    const details = element('div', '', section);
-    for (const [kind, label] of [['parking', '공영주차장'], ['toilets', '공중화장실']]) {
-      const button = element('button', label, options);
-      button.onclick = () => {
-        request++;
-        details.replaceChildren();
-        for (const option of options.children) option.setAttribute('aria-pressed', String(option === button));
-        list(kind, details);
-      };
-    }
-    const initial = hashParams.get('kind') === 'toilets' ? options.children[1] : options.children[0];
-    initial.click();
-  }
+  if (tab === 'training') trainingOpenings(section, providerQuery);
 }
 for (const button of document.querySelectorAll('[data-panel]')) {
   const icon = button.querySelector('span');
@@ -4171,16 +4805,50 @@ function selectTab() {
   providerQuery = params.get('query') || '';
   eventAllRegions = requested === 'events' && params.get('scope') === 'all';
   eventStageFuture = requested === 'events' && params.get('stage') === 'future';
+  // 1.1.18 — 주변 탭 경로: #nearby?filter=…&view=… 이 기본이고, 예전 #shops·#spaces·#convenience 도 같은 화면으로 잇는다.
+  nearbyRoute = { filter: 'all', view: 'map', query: params.get('query') || '', free: false };
+  let routeTab = 'home';
+  if (requested === 'nearby') {
+    const wanted = params.get('filter');
+    nearbyRoute.filter = NEARBY_FILTER_KEYS.includes(wanted) ? wanted : 'all';
+    nearbyRoute.view = params.get('view') === 'list' ? 'list' : 'map';
+    nearbyRoute.free = params.get('free') === '1';
+    routeTab = 'nearby';
+  } else if (requested === 'shops') {
+    nearbyRoute.filter = 'shops';
+    nearbyRoute.view = 'list';
+    routeTab = 'nearby';
+  } else if (requested === 'convenience') {
+    nearbyRoute.filter = params.get('kind') === 'toilets' ? 'toilets' : 'parking';
+    nearbyRoute.view = params.get('view') === 'list' ? 'list' : 'map';
+    routeTab = 'nearby';
+  } else if (requested === 'spaces' || requested === 'rental') {
+    if (requested === 'rental' || params.get('mode') === 'rental') {
+      nearbyRoute.filter = 'rental';
+      nearbyRoute.view = 'list';
+    } else if (params.get('mode') === 'facility' || params.has('free') || filter === 'free') {
+      nearbyRoute.filter = 'facilities';
+      nearbyRoute.view = 'list';
+      nearbyRoute.free = params.get('free') === '1' || filter === 'free';
+    } else {
+      nearbyRoute.filter = 'all';
+      nearbyRoute.view = 'map';
+    }
+    routeTab = 'nearby';
+  } else if (requested === 'providers') {
+    routeTab = 'support';
+  } else if (Object.hasOwn(titles, requested)) {
+    routeTab = requested;
+  }
   // 1.1.16 — 중분류 허브 조건: 하위 분류·필터 없이 탭만 열었을 때만 허브를 보여 준다.
   supportHub = requested === 'support' && !params.has('mode') && params.get('manual') !== '1' &&
     !params.has('situation') && !params.has('sort') && !params.has('query') && !params.has('near');
-  spacesHub = requested === 'spaces' && !filter;
   eventsHub = requested === 'events' && !filter;
   if (requested === 'support' || requested === 'providers') {
     const wanted = params.get('manual') === '1' ? 'manual' : (params.get('mode') || 'gov24');
     supportMode = SUPPORT_MODES.includes(wanted) ? wanted : 'gov24';
   }
-  tab = requested === 'providers' ? 'support' : requested === 'rental' ? 'spaces' : Object.hasOwn(titles, requested) ? requested : 'home';
+  tab = routeTab;
   activeRegionKey = tabRegionKey(tab);
   if (params.get('near') === '1' && myPlace && myPlace.province) {
     regionStore.shared = myPlace.province;

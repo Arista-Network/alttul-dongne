@@ -10,12 +10,12 @@
 
 `.github/workflows/pages.yml`이 `main`의 `dist/`를 GitHub Pages로 배포합니다. Cloudflare Pages에는 같은 빌드를 직접 업로드합니다.
 
-- `dist/index.html` — 공공모아 허브(전체·행사·시설·착한가격·강좌·지원사업·주변편의)
+- `dist/index.html` — 공공모아 4탭 셸(홈 · 주변 · 행사·강좌 · 지원사업). `주변` 탭에 지도(🗺️)·목록 전환과 필터 칩(전체·착한가격·주차장·화장실·공공시설·물품대여·에너지바우처)을 통합
 - `dist/goodprice/` — 착한가격(착한가격업소·지역화폐·온누리 사용처)
 - `dist/public-facilities/` — 동네공간(공공시설·물품 대여)
 - `dist/local-events/` — 행사마당(지역 행사·축제)
 - `dist/api/energy-directory` — 정적 웹용 에너지바우처 가맹점 공개 표본(앱은 네이티브 조회를 사용)
-- `dist/manifest.json`, `dist/sw.js` — 웹 앱 매니페스트·서비스 워커(캐시 `gonggongmoa-v2`)
+- `dist/manifest.json`, `dist/sw.js` — 웹 앱 매니페스트·서비스 워커(캐시 `gonggongmoa-v8`)
 - `dist/data/gov24-benefits.json` — 지원사업 탭의 정부24 공공서비스(혜택) 전국 목록(전국 목록만 우선 적재)
 - `dist/data/gov24-benefits-<시도>.json` — 같은 목록의 시·도별 파일(헤더 지역에 맞춰 그 파일만 추가로 적재, 예: `gov24-benefits-gyeonggi.json`)
 

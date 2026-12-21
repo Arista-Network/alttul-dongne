@@ -22,12 +22,12 @@ class SupportDirectoryTest(unittest.TestCase):
     def test_service_worker_cache_bumped(self):
         sw = (DIST / 'sw.js').read_text(encoding='utf-8')
         version = int(re.search(r'gonggongmoa-v(\d+)', sw).group(1))
-        self.assertGreaterEqual(version, 7)
-        self.assertEqual(sw.count('gonggongmoa-v'), sw.count('gonggongmoa-v7'))
+        self.assertGreaterEqual(version, 8)
+        self.assertEqual(sw.count('gonggongmoa-v'), sw.count('gonggongmoa-v8'))
 
     def test_app_has_hubs_map_links_and_bridge(self):
         app = (DIST / 'app.js').read_text(encoding='utf-8')
-        for marker in ('function supportHubView', 'function spacesHubView', 'function eventsHubView',
+        for marker in ('function supportHubView', 'function eventsHubView',
                        'function backBar', 'function syncBridgeState', 'function refreshAlerts',
                        'window.GonggongmoaBridge', 'https://map.kakao.com/link/search/',
                        'https://map.naver.com/p/search/', '기관·주소 정보', '★ 즐겨찾기'):

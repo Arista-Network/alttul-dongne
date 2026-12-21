@@ -1,0 +1,283 @@
+/* 공공모아 1.1.18 — 주변 탭(지도·목록·필터 칩).
+   라이트: 공공 블루(#1D4ED8) 포인트, 다크(html[data-night="1"]): 흑백 톤.
+   map-view.css 뒤에 불러온다. 인라인 스타일 없이 클래스만 쓴다(CSP style-src-attr 'none'). */
+
+/* ── 상단 필터 칩 ─────────────────────────────────────────────── */
+.nearby-chips {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.nearby-chips::-webkit-scrollbar { display: none; }
+.nearby-chips button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font: inherit;
+  font-size: .83rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nearby-chips button[aria-pressed="true"] {
+  border-color: var(--k-ink);
+  background: var(--k-ink);
+  color: var(--k-surface);
+  font-weight: 800;
+}
+html:not([data-night="1"]) .nearby-chips button[aria-pressed="true"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, .24);
+}
+.nearby-chips button:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+html[data-night="1"] .nearby-chips button:focus-visible { outline-color: #93c5fd; }
+
+/* ── 보기 전환(지도 | 목록) + 기준 안내 ────────────────────────── */
+.nearby-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 14px 10px;
+}
+.nearby-scope {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--k-muted);
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── 지도(기본 보기) ───────────────────────────────────────────── */
+.nearby-view .mv-host { padding: 0 14px 14px; }
+.nearby-view .mv-map { height: clamp(320px, 50vh, 460px); }
+#view .nearby-view .mv-card { margin-left: 0; margin-right: 0; }
+#view .nearby-view .mv-wrap .mv-toolbar { padding: 0 0 8px; }
+
+/* ── 목록 보기 ─────────────────────────────────────────────────── */
+.nearby-list > iframe { display: block; width: 100%; min-height: 520px; border: 0; }
+.nearby-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 14px 8px;
+}
+.nearby-list-controls input[type="search"] {
+  flex: 1 1 170px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 14px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font: inherit;
+  font-size: .9rem;
+}
+.nearby-list-controls input[type="search"]::placeholder { color: var(--k-muted); }
+.nearby-list-controls select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 14px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font: inherit;
+  font-size: .85rem;
+}
+.nearby-count { margin: 0 14px 8px; color: var(--k-muted); font-size: .78rem; font-weight: 600; }
+.nearby-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 14px; }
+.nearby-card {
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--k-line);
+  border-radius: 16px;
+  background: var(--k-surface);
+}
+.nearby-card-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.nearby-card-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--k-fill);
+  color: var(--k-sub);
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+html:not([data-night="1"]) .nearby-card-badge { background: var(--k-accent-tint); color: var(--k-accent-ink); }
+.nearby-card-area { color: var(--k-muted); font-size: .74rem; font-weight: 600; }
+.nearby-card-title {
+  margin: 7px 0 4px;
+  color: var(--k-ink);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.nearby-card-address {
+  margin: 0 0 8px;
+  color: var(--k-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.nearby-card-facts { display: grid; gap: 4px; margin: 0 0 10px; }
+.nearby-card-facts > div { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.nearby-card-facts dt { color: var(--k-muted); font-size: .82rem; font-weight: 600; line-height: 1.45; }
+.nearby-card-facts dd { margin: 0; color: var(--k-ink); font-size: .82rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.nearby-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nearby-card-actions .detail-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--k-ink) !important;
+  border-radius: 999px;
+  background: var(--k-ink) !important;
+  color: var(--k-on-primary) !important;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.nearby-card-actions .map-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.nearby-card-actions .map-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font-size: .78rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nearby-card-actions .map-links a:active { background: var(--k-fill); }
+.nearby-more {
+  display: block;
+  width: calc(100% - 28px);
+  min-height: 44px;
+  margin: 10px 14px 0;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 14px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nearby-note { margin: 8px 14px 0; color: var(--k-muted); font-size: .78rem; line-height: 1.5; }
+.nearby-note-muted { margin-top: 16px; }
+.nearby-loading,
+.nearby-empty { margin: 18px 14px; color: var(--k-muted); font-size: .86rem; line-height: 1.55; }
+.nearby-empty p { margin: 0 0 10px; }
+.nearby-widen {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--k-accent-tint-border);
+  border-radius: 999px;
+  background: var(--k-accent-tint);
+  color: var(--k-accent-ink);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+html[data-night="1"] .nearby-widen { border-color: var(--k-line-strong); background: var(--k-fill-strong); color: var(--k-ink); }
+
+/* ── 전체 목록(분류별 묶음) ────────────────────────────────────── */
+.nearby-group { margin: 16px 14px 0; }
+.nearby-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 8px; }
+.nearby-group-head h3 { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--k-ink); font-size: 1rem; font-weight: 800; letter-spacing: -.03em; }
+.nearby-group-head h3 small { color: var(--k-muted); font-size: .76rem; font-weight: 600; }
+.nearby-group-more {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 999px;
+  background: var(--k-surface);
+  color: var(--k-sub);
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+html:not([data-night="1"]) .nearby-group-more { border-color: var(--k-accent-tint-border); background: var(--k-accent-tint); color: var(--k-accent-ink); }
+.nearby-rows { display: grid; gap: 6px; }
+.nearby-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--k-line);
+  border-radius: 14px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nearby-row-badge {
+  flex: 0 0 auto;
+  max-width: 42%;
+  margin-top: 1px;
+  padding: 2px 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--k-fill);
+  color: var(--k-sub);
+  font-size: .68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nearby-row-body { display: grid; gap: 2px; min-width: 0; }
+.nearby-row-body strong { color: var(--k-ink); font-size: .9rem; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.nearby-row-address { color: var(--k-muted); font-size: .76rem; line-height: 1.4; overflow-wrap: anywhere; }
+.nearby-list-footer { display: grid; gap: 8px; margin: 12px 14px 0; }
+.nearby-list-footer a { color: var(--k-ink); font-size: .82rem; font-weight: 700; }
+
+/* ── 데스크톱 ──────────────────────────────────────────────────── */
+@media (min-width: 681px) {
+  .nearby-chips,
+  .nearby-toolbar { padding-left: 20px; padding-right: 20px; }
+  .nearby-view .mv-host { padding: 0 20px 16px; }
+  .nearby-list-controls,
+  .nearby-count,
+  .nearby-cards,
+  .nearby-group,
+  .nearby-note,
+  .nearby-loading,
+  .nearby-empty,
+  .nearby-list-footer { margin-left: 20px; margin-right: 20px; }
+  .nearby-more { width: calc(100% - 40px); margin-left: 20px; margin-right: 20px; }
+  .nearby-view .mv-map { height: 520px; }
+  .nearby-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .nearby-view .mv-map { height: 300px; }
+  .nearby-chips button { min-height: 34px; padding: 0 11px; font-size: .8rem; }
+}
