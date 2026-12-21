@@ -538,6 +538,126 @@ function showEntry(row, kind, parent, today) {
   }
   if (row.reference) element('p', '기준일 ' + row.reference, body).className = 'amenity-ref';
 }
+/* ══ 1.1.17 — 앱 안 지도 보기(🗺️ 지도) 도우미 ══════════════════════════════ */
+let centroidPointList;
+async function centroidPoints() {
+  if (centroidPointList) return centroidPointList;
+  try {
+    const response = await fetch('place-centroids.json');
+    const data = await response.json();
+    centroidPointList = Array.isArray(data.points) ? data.points : [];
+  } catch {
+    centroidPointList = [];
+  }
+  return centroidPointList;
+}
+async function mapCenterFor(province, district) {
+  return GonggongmoaMap.centerFor(await centroidPoints(), province, district);
+}
+function hoursPair(pair) {
+  return pair?.every(time => /^\d{2}:\d{2}$/.test(time)) && pair[0] !== pair[1] ? pair.join(' ~ ') : '';
+}
+function parkingFeeText(row) {
+  if (row.fee === '무료') return '무료';
+  const base = Number(row.baseTime) > 0 && Number(row.baseFee) > 0
+    ? '첫 ' + row.baseTime + '분 ' + Number(row.baseFee).toLocaleString('ko-KR') + '원' : '';
+  const label = row.fee === '유료' ? '유료' : row.fee === '혼합' ? '시간대별 요금' : (row.fee || '요금 확인');
+  return [label, base].filter(Boolean).join(' · ');
+}
+function parkingHoursText(row) {
+  const groups = [['평일', row.weekday], ['토', row.saturday], ['공휴일', row.holiday]];
+  const parts = [];
+  for (const [label, pair] of groups) {
+    const time = hoursPair(pair);
+    if (time) parts.push(label + ' ' + time);
+  }
+  return parts.length ? parts.join(' / ') : (row.hours ? String(row.hours).replaceAll('+', '·') : '현장 확인');
+}
+function courseFeeText(row) {
+  return isFreeCourse(row.fee) ? '무료' : /^\d+$/.test(row.fee)
+    ? Number(row.fee).toLocaleString('ko-KR') + '원' : (row.fee || '공식 안내 확인');
+}
+function openAmenityDetail(row, kind) {
+  const parking = kind === 'parking';
+  openDetailSheet({
+    title: row.name,
+    badge: parking ? (row.fee === '무료' ? '무료 주차' : row.fee === '유료' ? '유료 주차' : '요금 확인') : '공중화장실',
+    badgeState: 'open',
+    type: parking ? '공영주차장' : '공중화장실',
+    subtitle: row.address,
+    sections: parking ? [
+      { label: '요금·운영', rows: [['요금', parkingFeeText(row)], ['운영 시간', parkingHoursText(row)], ['이용 조건', row.notes]] },
+      { label: '기관 정보', rows: [['관리 기관', row.operator], ['전화', row.phone], ['주소', row.address], ['기준일', row.reference]] },
+    ] : [
+      { label: '이용 정보', rows: [['개방 시간', row.hours || '현장 확인'], ['장애인용 화장실', row.accessible ? '설치' : '정보 없음']] },
+      { label: '기관 정보', rows: [['관리 기관', row.operator], ['전화', row.phone], ['주소', row.address], ['기준일', row.reference]] },
+    ],
+    footnote: '현장 사정에 따라 운영 시간·요금이 달라질 수 있습니다. 방문 전 확인하세요.',
+    actions: group => {
+      telLink(group, row.phone, '전화 문의');
+      mapLinks(group, [row.name, row.address].filter(Boolean).join(' '));
+    },
+  });
+}
+function openProviderDetail(row, kind) {
+  openDetailSheet({
+    title: row.name,
+    badge: kind === 'culture' ? '문화누리카드 이용처' : '스포츠강좌이용권 시설',
+    badgeState: 'open',
+    type: row.category || '이용처',
+    subtitle: row.address,
+    sections: [
+      { label: '이용처 정보', rows: [['분류', row.category], ['주소', row.address], ['전화', row.phone]] },
+    ],
+    footnote: '가맹점·이용처 정보는 수집 시점 기준입니다. 방문 전 확인하세요.',
+    actions: group => {
+      telLink(group, row.phone, '전화 문의');
+      mapLinks(group, [row.name, row.address].filter(Boolean).join(' '));
+    },
+  });
+}
+function openEnergyDetail(row) {
+  const price = Number(row.price || 0);
+  const kinds = String(row.products || '').split(',').map(code => ({ C004: '등유', K015: 'LPG' }[code.trim()])).filter(Boolean);
+  openDetailSheet({
+    title: row.name,
+    badge: row.category || '에너지바우처 가맹점',
+    badgeState: 'open',
+    type: '에너지바우처 가맹점',
+    subtitle: row.address,
+    sections: [
+      { label: '가맹점 정보', rows: [
+        ['취급 카드사', row.category],
+        ['등유 가격', price > 0 ? price.toLocaleString('ko-KR') + '원/L' : ''],
+        ['판매 연료', kinds.join(' · ')],
+        ['전화', row.phone],
+        ['주소', row.address],
+      ] },
+    ],
+    footnote: '등유 가격은 한국에너지공단 가맹점 조회 기준(당일 오전 8시)입니다. 방문 전 실제 가격과 영업 여부를 확인하세요.',
+    actions: group => {
+      telLink(group, row.phone, '전화 문의');
+      mapLinks(group, [row.name, row.address].filter(Boolean).join(' '));
+    },
+  });
+}
+function openRentalDetail(row) {
+  openDetailSheet({
+    title: row.name,
+    badge: row.category || '물품 대여',
+    badgeState: 'open',
+    type: row.region,
+    subtitle: row.address,
+    sections: [
+      { label: '대여 정보', rows: [['운영 기관', row.operator], ['주소', row.address], ['이용료', row.fee], ['신청 방법', row.method]] },
+    ],
+    footnote: '예약 가능일과 대여 조건은 공유누리에서 확인하세요.',
+    actions: group => {
+      link(group, '물품 상세·예약 ↗', row.url);
+      mapLinks(group, [row.name, row.address].filter(Boolean).join(' '));
+    },
+  });
+}
 async function list(kind, section) {
   const active = ++request;
   const controls = element('div', '', section);
@@ -574,6 +694,8 @@ async function list(kind, section) {
     onlyOpen.type = 'checkbox';
     element('p', '접수 기간 표시와 실제 잔여석은 다를 수 있습니다.', section).className = 'course-disclosure';
   }
+  const mapBar = element('div', '', section);
+  mapBar.className = 'mv-bar';
   const status = element('p', '공식 자료를 불러오는 중입니다.', section);
   status.setAttribute('role', 'status');
   const results = element('div', '', section);
@@ -581,6 +703,55 @@ async function list(kind, section) {
   const more = element('button', '더 보기', section);
   more.id = 'more';
   more.hidden = true;
+  const mapHost = element('div', '', section);
+  mapHost.className = 'mv-host';
+  mapHost.hidden = true;
+  const mapView = GonggongmoaMap.createView({
+    host: mapHost,
+    mapLabel: kind === 'classes' ? '강좌 위치 지도' : kind === 'parking' ? '공영주차장 지도' : '공중화장실 지도',
+    center: async () => amenity
+      ? mapCenterFor(provincePick.value, districtPick.value)
+      : mapCenterFor(region.value, currentDistrict()),
+    toast: message => toast(message),
+    emptyText: '이 조건에 지도에 표시할 장소가 없어요.',
+  });
+  let currentFiltered = [];
+  let mapTimer = 0;
+  let refreshList = null;
+  function mapItems(rows) {
+    return rows.map((row, index) => kind === 'classes' ? {
+      id: 'class:' + index, name: row.name, address: row.address, lat: row.lat, lng: row.lng,
+      badge: courseStatus(row, todayInKorea()),
+      facts: [
+        ['수업 일정', dateRange(row.start, row.end)],
+        ['접수 기간', dateRange(row.opens, row.closes)],
+        ['수강료', courseFeeText(row)],
+        ['기관', row.institution],
+        ['전화', row.phone],
+      ],
+      detail: () => openCourseDetail(row),
+    } : {
+      id: kind + ':' + index, name: row.name, address: row.address, lat: row.lat, lng: row.lng,
+      badge: kind === 'parking' ? '공영주차장' : '공중화장실',
+      facts: kind === 'parking'
+        ? [['요금', parkingFeeText(row)], ['운영', parkingHoursText(row)], ['전화', row.phone]]
+        : [['개방 시간', row.hours || '현장 확인'], ['장애인용', row.accessible ? '설치됨' : '정보 없음'], ['전화', row.phone]],
+      detail: () => openAmenityDetail(row, kind),
+    });
+  }
+  const mapToggle = GonggongmoaMap.createToggle(mapBar, view => {
+    const mapMode = view === 'map';
+    results.hidden = mapMode;
+    mapHost.hidden = !mapMode;
+    if (mapMode) {
+      more.hidden = true;
+      mapView.show();
+      mapView.setItems(mapItems(currentFiltered), { total: currentFiltered.length });
+    } else {
+      mapView.hide();
+      if (refreshList) refreshList();
+    }
+  });
   try {
     if (!datasets.has(kind)) {
       const response = await fetch('data/' + kind + '.json');
@@ -627,9 +798,16 @@ async function list(kind, section) {
           (a.start || '').localeCompare(b.start || '') || a.name.localeCompare(b.name, 'ko'));
       }
       status.textContent = filtered.length ? filtered.length.toLocaleString('ko-KR') + '건' : '조건에 맞는 정보가 없습니다.';
+      currentFiltered = filtered;
       results.replaceChildren();
       filtered.slice(0, limit).forEach(row => showEntry(row, kind, results, today));
-      more.hidden = filtered.length <= limit;
+      more.hidden = mapToggle.view === 'map' || filtered.length <= limit;
+      if (mapToggle.view === 'map') {
+        clearTimeout(mapTimer);
+        mapTimer = setTimeout(() => {
+          if (mapToggle.view === 'map') mapView.setItems(mapItems(currentFiltered), { total: currentFiltered.length });
+        }, 220);
+      }
     }
     function resetLimit() { limit = 30; render(); }
     query.oninput = resetLimit;
@@ -638,6 +816,7 @@ async function list(kind, section) {
     if (provincePick) provincePick.onchange = () => { fillAmenityDistricts(); resetLimit(); };
     if (districtPick) districtPick.onchange = resetLimit;
     more.onclick = () => { limit += 30; render(); };
+    refreshList = render;
     render();
   } catch {
     if (active === request) status.textContent = '공식 자료를 불러오지 못했습니다.';
@@ -1399,6 +1578,8 @@ async function showProviderDirectory(parent, kind) {
       district.add(new Option(districtNames.get(key), key));
     }
     applyDistrict(district);
+    const mapBar = element('div', '', parent);
+    mapBar.className = 'mv-bar';
     const inDistrict = row => !district.value ||
       (district.value.startsWith('r:') ? row.address.trim().startsWith(district.value.slice(2)) : districtOf(row) === district.value);
     const count = element('p', '', parent);
@@ -1408,14 +1589,49 @@ async function showProviderDirectory(parent, kind) {
     const more = element('button', '더 보기', parent);
     more.type = 'button';
     let limit = 20;
+    const mapHost = element('div', '', parent);
+    mapHost.className = 'mv-host';
+    mapHost.hidden = true;
+    const mapView = GonggongmoaMap.createView({
+      host: mapHost,
+      mapLabel: kind === 'culture' ? '문화누리카드 이용처 지도' : '스포츠강좌이용권 시설 지도',
+      center: () => mapCenterFor(region.value, district.value),
+      toast: message => toast(message),
+      emptyText: '지도에 표시할 이용처가 없어요.',
+    });
+    let currentMatches = [];
+    let mapTimer = 0;
+    let refreshDirectory = null;
+    function mapItems(rows) {
+      return rows.map((row, index) => ({
+        id: kind + ':' + index, name: row.name, address: row.address, lat: row.lat, lng: row.lng,
+        badge: kind === 'culture' ? '문화누리카드 이용처' : '스포츠강좌이용권 시설',
+        facts: [['분류', row.category], ['전화', row.phone]],
+        detail: () => openProviderDetail(row, kind),
+      }));
+    }
+    const mapToggle = GonggongmoaMap.createToggle(mapBar, view => {
+      const mapMode = view === 'map';
+      results.hidden = mapMode;
+      mapHost.hidden = !mapMode;
+      if (mapMode) {
+        more.hidden = true;
+        mapView.show();
+        mapView.setItems(mapItems(currentMatches), { total: currentMatches.length });
+      } else {
+        mapView.hide();
+        if (refreshDirectory) refreshDirectory();
+      }
+    });
 
     function renderDirectory() {
       const keyword = search.value.trim().toLowerCase();
       const matches = inRegion.filter(row => inDistrict(row) &&
         [row.name, row.address, row.category].join(' ').toLowerCase().includes(keyword));
+      currentMatches = matches;
       count.textContent = matches.length ? matches.length.toLocaleString('ko-KR') + '곳' + (checkedDate ? ' · 기준일 ' + checkedDate : '') : '수록된 목록에 해당 결과가 없습니다.';
       results.replaceChildren();
-      more.hidden = matches.length <= limit;
+      more.hidden = mapToggle.view === 'map' || matches.length <= limit;
       for (const row of matches.slice(0,limit)) {
         const item = element('li', '', results);
         element('strong', row.name, item);
@@ -1426,10 +1642,17 @@ async function showProviderDirectory(parent, kind) {
         }
         if (row.address) mapLinks(item, [row.name, row.address].filter(Boolean).join(' '));
       }
+      if (mapToggle.view === 'map') {
+        clearTimeout(mapTimer);
+        mapTimer = setTimeout(() => {
+          if (mapToggle.view === 'map') mapView.setItems(mapItems(currentMatches), { total: currentMatches.length });
+        }, 220);
+      }
     }
 
     search.oninput = district.onchange = () => { limit = 20; renderDirectory(); };
     more.onclick = () => { limit += 20; renderDirectory(); };
+    refreshDirectory = renderDirectory;
     renderDirectory();
   } catch {
     if (parent.isConnected) status.textContent = '목록을 불러오지 못했습니다.';
@@ -1457,6 +1680,8 @@ async function showEnergyDirectory(parent) {
   element('button', '검색', form).type = 'submit';
   const note = element('p', '등유 가격은 한국에너지공단 가맹점 조회 기준(당일 오전 8시)입니다. 방문 전 실제 가격과 영업 여부를 확인하세요.', parent);
   note.className = 'directory-note';
+  const mapBar = element('div', '', parent);
+  mapBar.className = 'mv-bar';
   const count = element('p', '', parent);
   count.setAttribute('role', 'status');
   const results = element('ul', '', parent);
@@ -1467,6 +1692,49 @@ async function showEnergyDirectory(parent) {
   let filters;
   let page = 0;
   let sequence = 0;
+  const mapHost = element('div', '', parent);
+  mapHost.className = 'mv-host';
+  mapHost.hidden = true;
+  const mapView = GonggongmoaMap.createView({
+    host: mapHost,
+    mapLabel: '에너지바우처 가맹점 지도',
+    center: () => mapCenterFor(region.value, district.selectedOptions[0]?.dataset?.name || ''),
+    toast: message => toast(message),
+    emptyText: '지도에 표시할 가맹점이 없어요.',
+  });
+  let currentMatches = [];
+  let lastMoreHidden = true;
+  let mapTimer = 0;
+  function mapItems(rows) {
+    return rows.map((row, index) => {
+      const price = Number(row.price || 0);
+      const kinds = String(row.products || '').split(',')
+        .map(code => ({ C004: '등유', K015: 'LPG' }[code.trim()])).filter(Boolean);
+      return {
+        id: 'energy:' + index, name: row.name, address: row.address, lat: row.lat, lng: row.lng,
+        badge: row.category || '에너지바우처 가맹점',
+        facts: [
+          ['취급 카드', row.category],
+          ['등유', price > 0 ? price.toLocaleString('ko-KR') + '원/L' : ''],
+          ['판매 연료', kinds.join(' · ')],
+          ['전화', row.phone],
+        ],
+        detail: () => openEnergyDetail(row),
+      };
+    });
+  }
+  const mapToggle = GonggongmoaMap.createToggle(mapBar, view => {
+    const mapMode = view === 'map';
+    results.hidden = mapMode;
+    mapHost.hidden = !mapMode;
+    more.hidden = mapMode || lastMoreHidden;
+    if (mapMode) {
+      mapView.show();
+      mapView.setItems(mapItems(currentMatches), { total: currentMatches.length });
+    } else {
+      mapView.hide();
+    }
+  });
 
   try {
     if (!datasets.has('energy-areas')) {
@@ -1504,6 +1772,8 @@ async function showEnergyDirectory(parent) {
       filters = { region: region.value, keyword: search.value.trim(), card: card.value,
         district: district.value, sort: sort.value };
       results.replaceChildren();
+      currentMatches = [];
+      lastMoreHidden = true;
       more.hidden = true;
     }
     more.disabled = true;
@@ -1551,11 +1821,13 @@ async function showEnergyDirectory(parent) {
         const start = page * PAGE_SIZE;
         rows = matches.slice(start, start + PAGE_SIZE);
         total = matches.length;
+        currentMatches = matches;
         page++;
         fallback = { start, totalMatches: total, allCount: all.length, checkedDate: payload.checkedDate || '', fullTotal: Number(payload.total || 0) };
       } else {
         rows = payload.rows;
         total = payload.total;
+        currentMatches = currentMatches.concat(rows);
         page++;
       }
       for (const row of rows) {
@@ -1584,11 +1856,19 @@ async function showEnergyDirectory(parent) {
           : '수록된 표본에 해당하는 가맹점이 없습니다.';
         note.textContent = '웹에서는 수록된 표본 ' + fallback.allCount.toLocaleString('ko-KR') + '곳' +
           (fallback.checkedDate ? '(기준일 ' + fallback.checkedDate + ')' : '') + '만 보여 드려요. 전체 가맹점 조회는 공공모아 앱에서 할 수 있어요.';
-        more.hidden = !rows.length || fallback.start + rows.length >= fallback.totalMatches;
+        lastMoreHidden = !rows.length || fallback.start + rows.length >= fallback.totalMatches;
+        more.hidden = mapToggle.view === 'map' || lastMoreHidden;
       } else {
         count.textContent = total ? total.toLocaleString('ko-KR') + '건 · ' +
           results.children.length.toLocaleString('ko-KR') + '건 표시' : '조건에 맞는 가맹점이 없습니다.';
-        more.hidden = !rows.length || results.children.length >= total;
+        lastMoreHidden = !rows.length || results.children.length >= total;
+        more.hidden = mapToggle.view === 'map' || lastMoreHidden;
+      }
+      if (mapToggle.view === 'map') {
+        clearTimeout(mapTimer);
+        mapTimer = setTimeout(() => {
+          if (mapToggle.view === 'map') mapView.setItems(mapItems(currentMatches), { total: currentMatches.length });
+        }, 160);
       }
     } catch {
       if (current !== sequence || !parent.isConnected) return;
@@ -2884,10 +3164,45 @@ async function showRentals(section) {
   search.type = 'search';
   search.placeholder = '물품 이름이나 기관 검색';
   search.setAttribute('aria-label', search.placeholder);
+  const mapBar = element('div', '', section);
+  mapBar.className = 'mv-bar';
   const status = element('p', '물품 정보를 불러오는 중입니다.', section);
   status.setAttribute('role', 'status');
   const results = element('div', '', section);
   results.className = 'training-directory';
+  const mapHost = element('div', '', section);
+  mapHost.className = 'mv-host';
+  mapHost.hidden = true;
+  const mapView = GonggongmoaMap.createView({
+    host: mapHost,
+    mapLabel: '물품 대여 기관 지도',
+    center: () => mapCenterFor(region.value, currentDistrict()),
+    toast: message => toast(message),
+    emptyText: '지도에 표시할 대여 기관이 없어요.',
+  });
+  let currentRows = [];
+  let mapTimer = 0;
+  let refreshRentals = null;
+  function mapItems(rows) {
+    return rows.map((row, index) => ({
+      id: 'rental:' + index, name: row.name, address: row.address, lat: row.lat, lng: row.lng,
+      badge: [row.region, row.category].filter(Boolean).join(' · ') || '물품 대여',
+      facts: [['운영 기관', row.operator], ['이용료', row.fee], ['신청', row.method]],
+      detail: () => openRentalDetail(row),
+    }));
+  }
+  const mapToggle = GonggongmoaMap.createToggle(mapBar, view => {
+    const mapMode = view === 'map';
+    results.hidden = mapMode;
+    mapHost.hidden = !mapMode;
+    if (mapMode) {
+      mapView.show();
+      mapView.setItems(mapItems(currentRows), { total: currentRows.length });
+    } else {
+      mapView.hide();
+      if (refreshRentals) refreshRentals();
+    }
+  });
   const actions = element('div', '', section);
   actions.className = 'directory-footer';
   link(actions, '공유누리 전국 물품 대여 검색 ↗', 'https://www.eshare.go.kr/UserPortal/adv/resources/AdvEsSearchResourcesMainView.do?rsrcClsCd=020000');
@@ -2902,6 +3217,7 @@ async function showRentals(section) {
     function renderRentals() {
       const query = search.value.trim().toLowerCase();
       const rows = local.filter(row => [row.name, row.operator, row.address].join(' ').toLowerCase().includes(query));
+      currentRows = rows;
       results.replaceChildren();
       status.textContent = rows.length ? '앱에 등록된 물품 ' + rows.length + '건 · 예약 가능일은 상세에서 확인' :
         '이 조건의 등록 물품이 없습니다. 전국 검색에서 더 찾아볼 수 있습니다.';
@@ -2915,8 +3231,15 @@ async function showRentals(section) {
         fields(card, [['이용료', row.fee], ['신청', row.method]]);
         link(card, '물품 상세·예약 ↗', row.url);
       }
+      if (mapToggle.view === 'map') {
+        clearTimeout(mapTimer);
+        mapTimer = setTimeout(() => {
+          if (mapToggle.view === 'map') mapView.setItems(mapItems(currentRows), { total: currentRows.length });
+        }, 220);
+      }
     }
     search.oninput = renderRentals;
+    refreshRentals = renderRentals;
     renderRentals();
   } catch {
     if (section.isConnected) status.textContent = '앱에 등록한 물품을 불러오지 못했습니다.';
@@ -3781,17 +4104,21 @@ function render() {
         const showModal = dialogProto.showModal;
         dialogProto.showModal = function () {
           showModal.call(this);
-          const top = frame.getBoundingClientRect().top + window.scrollY;
-          const visibleTop = Math.max(0, window.scrollY - top);
+          const frameRect = frame.getBoundingClientRect();
+          const header = document.querySelector('.app-header');
+          const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+          const nav = document.querySelector('.mobile-nav');
+          const navRect = nav ? nav.getBoundingClientRect() : null;
+          const navTop = navRect && navRect.height ? navRect.top : window.innerHeight;
+          // 메인 화면의 붙박이 헤더 아래·하단 탭 위에 오도록 iframe 안좌표로 바꾼다(스크롤 위치와 무관).
+          const topPx = Math.round(Math.max(0, headerBottom + 10 - frameRect.top));
           this.style.position = 'fixed';
-          const topPx = Math.round(visibleTop + 10);
           this.style.top = topPx + 'px';
           this.style.bottom = 'auto';
           this.style.left = '50%';
           this.style.margin = '0';
           this.style.transform = 'translateX(-50%)';
-          // 하단 탭 바(약 66px)에 가리지 않게 화면 안에 맞춘다.
-          this.style.maxHeight = Math.max(220, window.innerHeight - topPx - 84) + 'px';
+          this.style.maxHeight = Math.max(220, Math.round(navTop - headerBottom - 20)) + 'px';
           this.style.overflow = 'auto';
         };
         dialogProto.gonggongmoaPatched = true;

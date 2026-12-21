@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'sha256-6eerLkgIkWuhOM4QtF4EXxb9VFctJPXVZQsENy/HqU0=' 'sha256-kST1y+rHX9b0uSvFoHLAx0aq+wv0Hrs0REAGR3g7C2A='; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.bigdatacloud.net; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'sha256-6eerLkgIkWuhOM4QtF4EXxb9VFctJPXVZQsENy/HqU0=' 'sha256-kST1y+rHX9b0uSvFoHLAx0aq+wv0Hrs0REAGR3g7C2A='; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' https://api.bigdatacloud.net https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-src 'self';">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
@@ -73,7 +73,11 @@
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="karrot.css">
   <link rel="stylesheet" href="buttons.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="map-view.css">
   <script src="select-menus.js" defer></script>
+  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="map-view.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>

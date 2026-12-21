@@ -11,3 +11,4 @@ source.csv
 inspect-*.html
 notice-inspect.html
 reports/
+scripts/.geocode-cache.json

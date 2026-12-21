@@ -113,7 +113,8 @@ function render() {
     ? `<section class="card"><p>현재 이용료 조건에 맞는 시설이 없습니다. 이용료 전체에서 ${outsideCost.toLocaleString('ko-KR')}곳을 찾았습니다.</p>
       <button type="button" id="show-all-costs">이용료 전체 보기</button></section>`
     : '<p>조건에 맞는 시설을 찾지 못했습니다. 검색어나 필터를 바꿔보세요.</p>');
-  byId('more').hidden = filtered.length <= limit;
+  byId('more').hidden = mapUi.mode || filtered.length <= limit;
+  if (mapUi.mode) refreshFacilityMap();
 }
 
 function bookingDetails(f, phone, route) {
@@ -168,6 +169,64 @@ function showDetail(f) {
       ${/^[\d-]{8,}$/.test(f.phone || '') ? `<a class="link-button" href="tel:${escape(f.phone.replace(/[^\d+]/g, ''))}">전화 ${escape(f.phone)}</a>` : ''}
     </div>`;
   dialog.showModal();
+}
+
+/* ── 🗺️ 지도 보기 (map-view.js + 로컬 Leaflet) ─────────────────────────── */
+const mapLib = window.GonggongmoaMap || null;
+const mapUi = { mode: false, timer: 0, view: null, toggle: null, host: null };
+function facilityMapItems(list) {
+  return list.map((f, index) => ({
+    id: f.id || ('facility:' + index),
+    name: f.name, address: f.address, lat: f.lat, lng: f.lng,
+    badge: f.category,
+    facts: [
+      ['평일', hours(f.weekday)],
+      ['주말', weekendHours(f)],
+      ['이용료', feeText(f)],
+      ['전화', f.phone],
+    ],
+    detail: () => showDetail(f),
+  }));
+}
+function refreshFacilityMap() {
+  if (!mapUi.mode || !mapUi.view) return;
+  clearTimeout(mapUi.timer);
+  mapUi.timer = setTimeout(() => {
+    if (!mapUi.mode || !mapUi.view) return;
+    mapUi.view.setItems(facilityMapItems(filtered), { total: filtered.length });
+  }, 180);
+}
+if (mapLib) {
+  const bar = document.createElement('div');
+  bar.className = 'mv-bar';
+  results.before(bar);
+  const host = document.createElement('div');
+  host.className = 'mv-host';
+  host.hidden = true;
+  results.after(host);
+  mapUi.host = host;
+  mapUi.view = mapLib.createView({
+    host,
+    mapLabel: '공공시설 지도',
+    center: async () => {
+      const points = await mapLib.loadCentroids('../place-centroids.json');
+      return mapLib.centerFor(points, region.value, district.value);
+    },
+    emptyText: '조건에 맞는 시설의 위치를 찾지 못했어요.',
+  });
+  mapUi.toggle = mapLib.createToggle(bar, view => {
+    mapUi.mode = view === 'map';
+    results.hidden = mapUi.mode;
+    host.hidden = !mapUi.mode;
+    if (mapUi.mode) {
+      byId('more').hidden = true;
+      mapUi.view.show();
+      refreshFacilityMap();
+    } else {
+      mapUi.view.hide();
+      render();
+    }
+  });
 }
 
 form.addEventListener('submit', event => event.preventDefault());

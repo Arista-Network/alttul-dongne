@@ -1,0 +1,269 @@
+/* 공공모아 — 앱 안 지도 보기(map-view.js) 공용 스타일.
+   메인 앱과 하위 앱(goodprice·public-facilities·local-events)이 함께 쓴다.
+   라이트: 공공 블루 #1D4ED8 핀·강조 / 다크(html[data-night="1"]): 차분한 파랑과 무채색 카드. */
+
+.mv-host[hidden], .mv-wrap [hidden], .mv-card[hidden], [hidden] { display: none !important; }
+/* hub.css(임베드 화면)의 `body[data-hub="true"] :is(.cards,.grid,#results){display:block!important}` 보다
+   우선해 hidden 요소(목록·더 보기 등)를 확실하게 숨긴다. */
+[hidden][hidden],
+body[data-hub="true"] [hidden][hidden],
+body[data-hub="true"] :is(.cards, .grid, #results)[hidden] { display: none !important; }
+
+.mv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 0 8px;
+}
+
+.mv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f0f0f0;
+}
+.mv-toggle button {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #545b66;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mv-toggle button[aria-pressed="true"] { background: #ffffff; color: #191919; box-shadow: 0 1px 3px rgba(15, 23, 42, .14); }
+html:not([data-night="1"]) .mv-toggle button[aria-pressed="true"] { background: #1d4ed8; color: #ffffff; box-shadow: 0 2px 6px rgba(29, 78, 216, .28); }
+html[data-night="1"] .mv-toggle { background: #1c1c1c; }
+html[data-night="1"] .mv-toggle button { color: #b8bec9; }
+html[data-night="1"] .mv-toggle button[aria-pressed="true"] { background: #2e2e2e; color: #f2f2f2; box-shadow: none; }
+.mv-toggle button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+html[data-night="1"] .mv-toggle button:focus-visible { outline-color: #93c5fd; }
+
+.mv-wrap {
+  --mv-accent: #1d4ed8;
+  --mv-accent-ink: #1e40af;
+  --mv-tint: #eff6ff;
+  --mv-tint-border: #bfdbfe;
+  --mv-line: #e2e2e2;
+  --mv-line-strong: #cbd5e1;
+  --mv-card: #ffffff;
+  --mv-ink: #191919;
+  --mv-muted: #545b66;
+  --mv-fill: #f5f5f5;
+  width: 100%;
+  max-width: 100%;
+  color: var(--mv-ink);
+  font-family: inherit;
+}
+html[data-night="1"] .mv-wrap {
+  --mv-accent: #60a5fa;
+  --mv-accent-ink: #93c5fd;
+  --mv-tint: #1c2a44;
+  --mv-tint-border: #2c4470;
+  --mv-line: #2f2f2f;
+  --mv-line-strong: #3c4658;
+  --mv-card: #1a1a1a;
+  --mv-ink: #f2f2f2;
+  --mv-muted: #b8bec9;
+  --mv-fill: #232323;
+}
+
+.mv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 8px;
+  min-width: 0;
+}
+.mv-locate {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--mv-tint-border);
+  border-radius: 999px;
+  background: var(--mv-tint);
+  color: var(--mv-accent-ink);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mv-locate:disabled { opacity: .7; }
+.mv-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--mv-muted);
+  font-size: .76rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Leaflet 컨테이너 — 자체 스태킹 컨텍스트로 z-index 를 가둔다(헤더·시트 위 침범 방지) */
+.mv-map {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  width: 100%;
+  max-width: 100%;
+  height: 340px;
+  border: 1px solid var(--mv-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #e6edf5;
+  color: #191919;
+}
+.mv-wrap.is-night .mv-map { background: #1b2028; }
+.mv-wrap.is-night .mv-map .leaflet-tile-pane { filter: brightness(.74) invert(1) hue-rotate(180deg) contrast(.86) saturate(.72); }
+.mv-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, .82) !important;
+  color: #3f4650;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.mv-map .leaflet-control-attribution a { color: #1e40af; }
+.mv-wrap.is-night .mv-map .leaflet-control-attribution { background: rgba(18, 22, 28, .82) !important; color: #cbd5e1; }
+.mv-wrap.is-night .mv-map .leaflet-control-attribution a { color: #93c5fd; }
+.mv-map .leaflet-bar a { color: #191919; }
+.mv-wrap.is-night .mv-map .leaflet-bar a { background: #222831; color: #e8edf5; border-bottom-color: #333c4a; }
+
+/* 핀 */
+.mv-pin { background: transparent; border: 0; }
+.mv-pin svg { display: block; filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .32)); }
+.mv-pin.is-selected svg { transform: scale(1.16); transform-origin: 50% 100%; }
+.mv-me { background: transparent; border: 0; }
+.mv-me span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  background: #1d4ed8;
+  box-shadow: 0 0 0 6px rgba(29, 78, 216, .22), 0 2px 6px rgba(15, 23, 42, .35);
+}
+html[data-night="1"] .mv-me span { background: #60a5fa; box-shadow: 0 0 0 6px rgba(96, 165, 250, .25), 0 2px 6px rgba(0, 0, 0, .5); }
+
+/* 핀 클릭 미리보기 카드 */
+.mv-card {
+  margin: 10px 0 0;
+  padding: 13px 15px 13px;
+  border: 1px solid var(--mv-line);
+  border-radius: 16px;
+  background: var(--mv-card);
+  color: var(--mv-ink);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, .08);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+html:not([data-night="1"]) .mv-card { border-color: var(--mv-tint-border); }
+.mv-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mv-card-titlebox { min-width: 0; display: grid; gap: 4px; }
+.mv-card-badge {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mv-tint);
+  color: var(--mv-accent-ink);
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.mv-card-title {
+  margin: 0;
+  color: var(--mv-ink);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+.mv-card-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mv-fill);
+  color: var(--mv-muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.mv-card-address {
+  margin: 6px 0 9px;
+  color: var(--mv-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mv-card-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0 0 11px;
+  font-size: .82rem;
+}
+.mv-card-fact { display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.mv-card-fact dt { color: var(--mv-muted); font-weight: 600; }
+.mv-card-fact dd { margin: 0; color: var(--mv-ink); font-weight: 600; overflow-wrap: anywhere; }
+.mv-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-card-actions button,
+.mv-card-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--mv-line-strong);
+  border-radius: 10px;
+  background: var(--mv-card);
+  color: var(--mv-ink);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mv-card-actions .mv-detail {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 3px 8px rgba(29, 78, 216, .22);
+}
+html[data-night="1"] .mv-card-actions .mv-detail {
+  border-color: #2c4470;
+  background: #24385c;
+  color: #dbeafe;
+  box-shadow: none;
+}
+.mv-card-actions button:focus-visible,
+.mv-card-actions a:focus-visible { outline: 2px solid var(--mv-accent); outline-offset: 2px; }
+
+@media (max-width: 380px) {
+  .mv-map { height: 300px; }
+  .mv-card-actions button, .mv-card-actions a { padding: 0 10px; font-size: .78rem; }
+}
+
+/* 메인 앱(#view)에서는 기존 .controls 와 같은 좌우 여백을 준다. 지원사업 카드 안에서는 카드 여백을 그대로 쓴다. */
+#view .mv-bar { margin-left: 16px; margin-right: 16px; }
+#view .support-card .mv-bar { margin-left: 0; margin-right: 0; }
+#view .mv-card { margin-left: 16px; margin-right: 16px; }
+#view .support-card .mv-card { margin-left: 0; margin-right: 0; }
+.mv-host { padding-bottom: 6px; }
+#view .mv-host { padding-bottom: 14px; }

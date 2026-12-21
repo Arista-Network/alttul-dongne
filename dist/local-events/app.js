@@ -147,6 +147,8 @@ function render() {
     $('status').textContent = '종료일을 시작일 이후로 선택해 주세요.';
     $('results').replaceChildren();
     $('more').hidden = true;
+    mapUi.lastRows = [];
+    if (mapUi.mode) refreshEventMap();
     return;
   }
   const rows = events.filter(event =>
@@ -159,6 +161,7 @@ function render() {
     (!query || normalize([event.name, event.address, event.venue, event.region].join(' ')).includes(query))
   );
   $('status').textContent = rows.length ? rows.length.toLocaleString('ko-KR') + '건' : '조건에 맞는 행사가 없습니다.';
+  mapUi.lastRows = rows;
   $('results').replaceChildren(...rows.slice(0,limit).map(event => {
     const card = node('article', '', 'card');
     card.append(node('span', event.category, 'badge'), node('h3', event.name),
@@ -190,7 +193,69 @@ function render() {
     card.append(actions);
     return card;
   }));
-  $('more').hidden = rows.length <= limit;
+  $('more').hidden = mapUi.mode || rows.length <= limit;
+  if (mapUi.mode) refreshEventMap();
+}
+
+/* ── 🗺️ 지도 보기 (map-view.js + 로컬 Leaflet) ─────────────────────────── */
+const mapLib = window.GonggongmoaMap || null;
+const mapUi = { mode: false, timer: 0, view: null, toggle: null, lastRows: [] };
+function eventMapItems(list) {
+  return list.map((event, index) => ({
+    id: 'event:' + index,
+    name: event.name,
+    address: event.address || event.venue || '',
+    lat: event.lat, lng: event.lng,
+    badge: event.category,
+    mapQuery: [event.venue, event.address].filter(Boolean).join(' '),
+    facts: [
+      ['기간', dateLabel(event)],
+      ['장소', event.venue],
+      ['입장료', feeLabel(event)],
+      ['주최', event.host],
+      ['전화', event.phone],
+    ],
+    detail: () => openDetail(event),
+  }));
+}
+function refreshEventMap() {
+  if (!mapUi.mode || !mapUi.view) return;
+  clearTimeout(mapUi.timer);
+  mapUi.timer = setTimeout(() => {
+    if (!mapUi.mode || !mapUi.view) return;
+    mapUi.view.setItems(eventMapItems(mapUi.lastRows), { total: mapUi.lastRows.length });
+  }, 180);
+}
+if (mapLib) {
+  const bar = document.createElement('div');
+  bar.className = 'mv-bar';
+  $('results').before(bar);
+  const host = document.createElement('div');
+  host.className = 'mv-host';
+  host.hidden = true;
+  $('results').after(host);
+  mapUi.view = mapLib.createView({
+    host,
+    mapLabel: '우리 동네 행사 지도',
+    center: async () => {
+      const points = await mapLib.loadCentroids('../place-centroids.json');
+      return mapLib.centerFor(points, filters.region.value, filters.district.value);
+    },
+    emptyText: '조건에 맞는 행사의 위치를 찾지 못했어요.',
+  });
+  mapUi.toggle = mapLib.createToggle(bar, view => {
+    mapUi.mode = view === 'map';
+    $('results').hidden = mapUi.mode;
+    host.hidden = !mapUi.mode;
+    if (mapUi.mode) {
+      $('more').hidden = true;
+      mapUi.view.show();
+      refreshEventMap();
+    } else {
+      mapUi.view.hide();
+      render();
+    }
+  });
 }
 
 function resetResults() { limit = pageSize; render(); }

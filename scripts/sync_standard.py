@@ -77,6 +77,24 @@ def text(value) -> str:
     return '' if value is None else str(value).strip()
 
 
+def coordinate(value):
+    try:
+        number = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return round(number, 7) if number else None
+
+
+def korean_point(row: dict) -> tuple[float | None, float | None]:
+    """표준데이터의 LATITUDE/LONGITUDE(대한민국 범위)만 좌표로 채택한다."""
+    lat, lng = coordinate(row.get('LATITUDE')), coordinate(row.get('LONGITUDE'))
+    if lat is None or lng is None:
+        return None, None
+    if not (32.5 <= lat <= 39.5 and 124.0 <= lng <= 132.5):
+        return None, None
+    return lat, lng
+
+
 def load_json(path: Path):
     if not path.exists():
         return None
@@ -208,12 +226,15 @@ def build_events(today: str) -> dict:
             else:
                 cost = 'paid'
             homepage = text(row.get('HOMEPAGE_URL'))
+            lat, lng = korean_point(row)
             events.append({
                 'name': name, 'start': start, 'end': end, 'region': region_short(address),
                 'address': address, 'venue': text(row.get('OPAR')), 'category': category,
                 'cost': cost, 'fee': fee, 'description': description,
                 'url': homepage if homepage.startswith(('http://', 'https://')) else '',
-                'host': text(row.get('MNNST_NM')), 'reference': text(row.get('REFERENCE_DATE')),
+                'host': text(row.get('MNNST_NM')), 'phone': text(row.get('PHONE_NUMBER')),
+                'lat': lat, 'lng': lng,
+                'reference': text(row.get('REFERENCE_DATE')),
             })
     if not events:
         raise ValueError('기준일 이후 행사가 0건입니다')
@@ -248,9 +269,10 @@ def sync_events(today: str) -> dict:
     validate_events(new, old)
     changed = old is None or new['events'] != old.get('events') or new['sources'] != old.get('sources')
     atomic_json(target, new)
+    located = sum(1 for event in new['events'] if event.get('lat') is not None and event.get('lng') is not None)
     return make_result(
         'events', 'updated' if changed else 'unchanged', count=len(new['events']),
-        previous=len(old['events']) if old else None, originalCount=new['originalCount'],
+        located=located, previous=len(old['events']) if old else None, originalCount=new['originalCount'],
         prunedCount=new['prunedCount'], prunedAt=today,
     )
 
@@ -292,9 +314,11 @@ def build_facilities() -> dict:
         def joined(value) -> str:
             return ' · '.join(part.strip() for part in text(value).split('+') if part.strip())
 
+        lat, lng = korean_point(row)
         entries[identifier] = {
             'id': identifier, 'name': name, 'place': place, 'category': category,
             'region': region, 'district': district, 'address': address, 'cost': cost,
+            'lat': lat, 'lng': lng,
             'fee': text(row.get('RNTFEE')), 'feeHours': text(row.get('USE_STDR_TIME')),
             'capacity': text(row.get('ACEPTNC_POSBL_CO')), 'closed': text(row.get('RSTDE')),
             'weekday': [text(row.get('WEEKDAY_OPER_OPEN_HHMM')), text(row.get('WEEKDAY_OPER_COLSE_HHMM'))],
@@ -345,9 +369,10 @@ def sync_facilities() -> dict:
     validate_facilities(new, old)
     changed = old is None or new['entries'] != old.get('entries')
     atomic_json(target, new)
+    located = sum(1 for entry in new['entries'] if entry.get('lat') is not None and entry.get('lng') is not None)
     return make_result(
         'facilities', 'updated' if changed else 'unchanged', count=len(new['entries']),
-        previous=len(old['entries']) if old else None, sourceRows=new['meta']['sourceRows'],
+        located=located, previous=len(old['entries']) if old else None, sourceRows=new['meta']['sourceRows'],
         latestReference=new['meta']['latestReference'],
     )
 
@@ -460,8 +485,10 @@ def build_parking() -> dict:
         address = text(row.get('RDNMADR')) or text(row.get('LNMADR'))
         if not name or not address:
             continue
+        lat, lng = korean_point(row)
         out.append({
             'address': address, 'region': region_short(address), 'reference': text(row.get('REFERENCE_DATE')),
+            'lat': lat, 'lng': lng, 'phone': text(row.get('PHONE_NUMBER')), 'operator': text(row.get('INSTITUTION_NM')),
             'name': name, 'fee': text(row.get('PARKINGCHRGE_INFO')), 'baseTime': text(row.get('BASIC_TIME')),
             'baseFee': text(row.get('BASIC_CHARGE')), 'hours': text(row.get('OPER_DAY')),
             'weekday': [text(row.get('WEEKDAY_OPER_OPEN_HHMM')), text(row.get('WEEKDAY_OPER_COLSE_HHMM'))],
@@ -489,8 +516,10 @@ def build_toilets() -> dict:
         accessible = (number(row.get('MEN_HANDICAP_TOILET_BOWL_NUMBER'))
                       + number(row.get('LADIES_HANDICAP_TOILET_BOWL_NUMBER'))
                       + number(row.get('MEN_HANDICAP_URINAL_NUMBER'))) > 0
+        lat, lng = korean_point(row)
         out.append({
             'address': address, 'region': region_short(address), 'reference': text(row.get('REFERENCE_DATE')),
+            'lat': lat, 'lng': lng, 'phone': text(row.get('PHONE_NUMBER')), 'operator': text(row.get('INSTITUTION_NM')),
             'name': name, 'hours': text(row.get('OPEN_TIME')), 'accessible': accessible,
         })
     return {'rows': out, 'source': 'https://www.data.go.kr/data/15012892/standard.do'}
@@ -516,8 +545,9 @@ def sync_convenience(name: str, builder) -> dict:
     validate_convenience(new, old, name)
     changed = old is None or new['rows'] != old.get('rows')
     atomic_json(target, new)
+    located = sum(1 for row in new['rows'] if row.get('lat') is not None and row.get('lng') is not None)
     return make_result(name, 'updated' if changed else 'unchanged', count=len(new['rows']),
-                       previous=len(old['rows']) if old else None)
+                       located=located, previous=len(old['rows']) if old else None)
 
 
 def main() -> int:

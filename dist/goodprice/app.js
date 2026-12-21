@@ -7,7 +7,7 @@ const money = value => value === null ? '가격 미기재' : value.toLocaleStrin
 const date = value => value ? new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', ...(value.includes('T') ? { timeStyle: 'short', timeZone: 'Asia/Seoul' } : {}) }).format(new Date(value.includes('T') ? value : value + 'T00:00:00+09:00')) : '기록 없음';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 function readIds(key) { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(v) ? v.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
-const state = { query: '', regions: new Set(), district: '', category: '', budget: '', sort: 'name', savedOnly: false, favorites: readIds('goodprice:favorites'), comparison: readIds('goodprice:compare'), page: 1 };
+const state = { query: '', regions: new Set(), district: '', category: '', budget: '', sort: 'name', savedOnly: false, favorites: readIds('goodprice:favorites'), comparison: readIds('goodprice:compare'), page: 1, mapView: false };
 let shops = [], meta, status, filtered = [], toastTimer, loaded = false;
 const PAGE_SIZE = 24;
 function persist(key, ids) { try { localStorage.setItem('goodprice:' + key, JSON.stringify([...ids])); } catch { toast('브라우저 저장 공간을 사용할 수 없어 이번 화면에서만 유지됩니다.'); } }
@@ -49,11 +49,12 @@ function render() {
     const menus = [...matches, ...shop.menus.filter(m => !matches.includes(m))].slice(0, 3);
     return `<article class="shop-card"><div class="card-top"><span class="category-badge"><span aria-hidden="true">${badge(shop.category)}</span> ${escape(shop.category)}</span><button class="favorite icon-button${state.favorites.has(shop.id) ? ' selected' : ''}" data-favorite="${shop.id}" type="button" aria-label="${escape(shop.name)} 관심 업소" aria-pressed="${state.favorites.has(shop.id)}">${state.favorites.has(shop.id) ? '♥' : '♡'}</button></div><p class="location">${escape(shop.region)} · ${escape(shop.district)}</p><h3><button class="title-button" data-detail="${shop.id}" type="button">${escape(shop.name)}</button></h3><p class="address">${escape(shop.address)}</p>${cardMap(shop)}<p class="card-date">자료 기준 ${escape((meta?.referenceDate || '').replaceAll('-', '.'))}</p>${paymentBadges(shop)}<div class="menu-heading"><span>${state.query && matches.length ? '검색한 메뉴 기준 최저가' : '등록 메뉴 기준 최저가'}</span><strong>${money(relevantPrice(shop, state.query))}</strong></div><ul class="menu-list">${menus.length ? menus.map(menu => menuHTML(menu, Boolean(state.query && matches.includes(menu)))).join('') : '<li class="no-menu">등록된 메뉴 정보가 없습니다.</li>'}</ul><p class="menu-range">${menuSummary(shop)}</p><div class="card-bottom"><label class="compare-check"><input type="checkbox" data-compare="${shop.id}" ${state.comparison.has(shop.id) ? 'checked' : ''}> 비교 담기</label><button class="detail-link" data-detail="${shop.id}" type="button">상세 보기</button></div></article>`;
   }).join('') || `<div class="empty"><span aria-hidden="true">⌕</span><h3>${state.savedOnly ? '조건에 맞는 관심 업소가 없습니다' : '조건에 맞는 업소가 없습니다'}</h3><p>${state.savedOnly ? '하트를 눌러 업소를 저장하거나 필터를 초기화해 보세요.' : '지역, 검색어 또는 메뉴 예산을 바꿔 보세요. 가격이 없는 메뉴는 예산 검색에서 제외됩니다.'}</p><button class="secondary" id="empty-reset" type="button">필터 초기화</button></div>`;
-  $('pagination').hidden = pages <= 1;
+  $('pagination').hidden = state.mapView || pages <= 1;
   $('prev').disabled = state.page === 1;
   $('next').disabled = state.page === pages;
   $('page-info').textContent = `${state.page} / ${pages} 페이지`;
   updateCompare();
+  if (state.mapView) refreshShopMap();
   window.dispatchEvent(new CustomEvent('goodprice:favorites', { detail: state.favorites }));
 }
 function updateCompare() {
@@ -98,6 +99,72 @@ function showComparison() {
   const selected = shops.filter(s => state.comparison.has(s.id));
   if (!selected.length) return;
   modal(`<h2>선택한 업소 비교</h2><p class="modal-intro">품목·인분·수량이 같은지 살펴보세요.</p><div class="comparison-grid">${selected.map(shop => `<article><p class="location">${escape(shop.region)} · ${escape(shop.district)}</p><h3>${escape(shop.name)}</h3><p>${escape(shop.category)}</p><ul class="menu-list">${shop.menus.map(m => menuHTML(m)).join('') || '<li>메뉴 미기재</li>'}</ul>${mapActions(shop, true)}</article>`).join('')}</div>`);
+}
+/* ── 🗺️ 지도 보기 (map-view.js + 로컬 Leaflet) ─────────────────────────── */
+const mapLib = window.GonggongmoaMap || null;
+const mapUi = { timer: 0, view: null, toggle: null };
+function shopMapItems(list) {
+  return list.map((shop, index) => {
+    const price = relevantPrice(shop, state.query);
+    return {
+      id: shop.id || ('shop:' + index),
+      name: shop.name, address: shop.address, lat: shop.lat, lng: shop.lng,
+      badge: shop.category,
+      facts: [
+        ['지역', [shop.region, shop.district].filter(Boolean).join(' ')],
+        ['최저가', price !== null ? money(price) : '가격 미기재'],
+        ['메뉴', menuSummary(shop)],
+      ],
+      detail: () => showDetail(shop.id),
+    };
+  });
+}
+function refreshShopMap() {
+  if (!state.mapView || !mapUi.view) return;
+  clearTimeout(mapUi.timer);
+  mapUi.timer = setTimeout(() => {
+    if (!state.mapView || !mapUi.view) return;
+    mapUi.view.setItems(shopMapItems(filtered), { total: filtered.length });
+  }, 200);
+}
+if (mapLib) {
+  const mapBar = document.createElement('div');
+  mapBar.className = 'mv-bar';
+  const cardsEl = $('cards');
+  cardsEl.before(mapBar);
+  const mapHost = document.createElement('div');
+  mapHost.className = 'mv-host';
+  mapHost.hidden = true;
+  cardsEl.after(mapHost);
+  mapUi.view = mapLib.createView({
+    host: mapHost,
+    mapLabel: '착한가격업소 지도',
+    center: async () => {
+      const points = await mapLib.loadCentroids('../place-centroids.json');
+      const regions = [...state.regions];
+      if (state.district) {
+        const [region, district] = state.district.includes('|') ? state.district.split('|') : [regions.length === 1 ? regions[0] : '', state.district];
+        return mapLib.centerFor(points, region, district);
+      }
+      if (regions.length === 1) return mapLib.centerFor(points, regions[0], '');
+      return null;
+    },
+    toast: message => toast(message),
+    emptyText: '조건에 맞는 업소의 위치를 찾지 못했어요.',
+  });
+  mapUi.toggle = mapLib.createToggle(mapBar, view => {
+    state.mapView = view === 'map';
+    cardsEl.hidden = state.mapView;
+    mapHost.hidden = !state.mapView;
+    if (state.mapView) {
+      $('pagination').hidden = true;
+      mapUi.view.show();
+      refreshShopMap();
+    } else {
+      mapUi.view.hide();
+      render();
+    }
+  });
 }
 document.addEventListener('click', async event => {
   const button = event.target.closest('button'); if (!button) return;

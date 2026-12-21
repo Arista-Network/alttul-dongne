@@ -22,8 +22,8 @@ class SupportDirectoryTest(unittest.TestCase):
     def test_service_worker_cache_bumped(self):
         sw = (DIST / 'sw.js').read_text(encoding='utf-8')
         version = int(re.search(r'gonggongmoa-v(\d+)', sw).group(1))
-        self.assertGreaterEqual(version, 6)
-        self.assertEqual(sw.count('gonggongmoa-v'), sw.count('gonggongmoa-v6'))
+        self.assertGreaterEqual(version, 7)
+        self.assertEqual(sw.count('gonggongmoa-v'), sw.count('gonggongmoa-v7'))
 
     def test_app_has_hubs_map_links_and_bridge(self):
         app = (DIST / 'app.js').read_text(encoding='utf-8')
