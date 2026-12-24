@@ -65,7 +65,7 @@
       tab: state.tab
     });
     ui.renderTabbar(chrome.tabbar === false ? null : tabKeyFor(current()), chrome.tabbar !== false);
-    document.title = (chrome.title || '동네콕') + ' · 동네콕';
+    document.title = (!chrome.title || chrome.title === '동네콕') ? '동네콕' : chrome.title + ' · 동네콕';
   }
 
   app.push = function (route, params, opts) {
