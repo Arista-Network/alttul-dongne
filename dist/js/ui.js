@@ -36,7 +36,7 @@
 
   ui.logo = function () {
     var d = document.createElement('div');
-    d.innerHTML = '<svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#00773b"/><path d="M24 11l13 11v13a2.5 2.5 0 0 1-2.5 2.5h-21A2.5 2.5 0 0 1 11 35V22z" fill="#fff"/><path d="M24 31.5s-6-3.7-6-7.6a3.1 3.1 0 0 1 6-1.2 3.1 3.1 0 0 1 6 1.2c0 3.9-6 7.6-6 7.6z" fill="#00773b"/></svg>';
+    d.innerHTML = '<svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#00773b"/><g transform="scale(0.09375)"><path d="M256 96 Q263 96 269 102 L412 239 Q427 253 419 265 Q414 274 403 274 L381 274 Q376 274 376 281 L376 374 Q376 402 348 402 L164 402 Q136 402 136 374 L136 281 Q136 274 131 274 L109 274 Q98 274 93 265 Q85 253 100 239 L243 102 Q249 96 256 96 Z" fill="#ffffff"/><path d="M256 210 C222.9 210 196 236.9 196 270 C196 318 238 364 256 384 C274 364 316 318 316 270 C316 236.9 289.1 210 256 210 Z" fill="#00773b"/><circle cx="256" cy="274" r="22" fill="#ffffff"/></g></svg>';
     return d.firstChild;
   };
 
