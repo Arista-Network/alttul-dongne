@@ -162,6 +162,7 @@
       ['pin', '내 위치 새로고침', function () { ctx.navigate('loc'); }],
       ['pen', '홈 편집', function () { ctx.navigate('edit'); }],
       ['heart', '관심 소식 설정', function () { openPrefs(ctx); }],
+      ['bell', '새 소식 알림 받기', function () { ctx.navigate('notify'); }],
       ['pen', '정보 수정 요청', function () { ctx.navigate('report'); }],
       ['settings', '설정', function () { ctx.navigate('settings'); }]
     ];
@@ -409,6 +410,7 @@
       var next = !store.readVibrate(); store.saveVibrate(next); app.refresh(); if (next) store.vibrate(12);
     } });
     root.appendChild(vibRow);
+    if (NK.push && NK.push.row) root.appendChild(NK.push.row());
     root.appendChild(ui.row({ icon: 'pin', title: '도움말', onClick: function () { ctx.navigate('help'); } }));
     root.appendChild(ui.row({ icon: 'pin', title: '개인정보와 권한', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(ui.row({ icon: 'pin', title: '앱 정보', onClick: function () { ctx.navigate('about'); } }));
@@ -456,7 +458,7 @@
       ui.row({ icon: 'pin', title: '권한 관리', sub: '기기 위치 권한 · 앱 설정 화면 이동은 미연동', onClick: function () { ui.toast('기기 설정 > 앱 > 이 브라우저/동네콕에서 위치 권한을 바꿀 수 있어요'); } }),
       ui.row({ icon: 'settings', title: '개인정보 처리방침', sub: '운영 사이트의 처리방침 문서', onClick: function () { ctx.navigate('external', { url: 'https://gonggongmoa-kr.pages.dev/privacy.html', label: '개인정보 처리방침' }); } })));
     root.appendChild(ui.sectionHead('저장되는 정보'));
-    root.appendChild(h('div', { class: 'prose', text: '· 선택한 지역(시·도·시·군·구)\n· 관심 저장한 장소·행사·지원사업 ID\n· 홈 바로가기 6개, 지도 접기, 관심 소식 설정, 글자 크기, 테마\n· 최근 검색어(기기 내) · 진동 피드백 설정' }));
+    root.appendChild(h('div', { class: 'prose', text: '· 선택한 지역(시·도·시·군·구)\n· 관심 저장한 장소·행사·지원사업 ID\n· 홈 바로가기 6개, 지도 접기, 관심 소식 설정, 글자 크기, 테마\n· 최근 검색어(기기 내) · 진동 피드백 설정\n· 웹 푸시 구독(‘새 소식 알림 받기’를 켰을 때만): 브라우저가 만든 푸시 구독 주소' }));
     root.appendChild(h('p', { class: 'note', text: '공공데이터포털·행정안전부·지방자치단체 등 공개 자료를 정리해 보여 드리는 민간 서비스입니다.' }));
     return root;
   };

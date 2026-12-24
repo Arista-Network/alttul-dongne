@@ -1,11 +1,12 @@
-/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-0).
-   V4.0(15px 기본 글자) 셸 자산을 프리캐시한다.
+/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-1) + 웹 푸시.
+   V4.0(15px 기본 글자) 셸 자산을 프리캐시한다. v4-1: 웹 푸시(새 소식 알림 받기) — js/push.js 추가, push/notificationclick 핸들러.
    화면(navigation)은 네트워크 우선, 실패하면 캐시된 index.html.
    앱 셸(html·css·js·폰트·아이콘·로컬 Leaflet)은 캐시 우선 + 뒤에서 갱신.
    데이터(.json)와 하위 앱(goodprice·public-facilities·local-events)은 캐시하지 않고 네트워크로 바로 보낸다.
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
-   https 배포에서만 등록된다(js/start.js 참고). */
-const CACHE = "dongnekok-v4-0";
+   https 배포에서만 등록된다(js/start.js 참고).
+   푸시 페이로드: push-hub Worker 가 보낸 {title, body?, url?, tag?} JSON. */
+const CACHE = "dongnekok-v4-1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -19,6 +20,7 @@ const ASSETS = [
   "./js/screens-core.js",
   "./js/screens-nearby.js",
   "./js/screens-content.js",
+  "./js/push.js",
   "./js/app.js",
   "./js/start.js",
   "./vendor/leaflet/leaflet.js",
@@ -87,4 +89,50 @@ self.addEventListener("fetch", (event) => {
       return hit || network;
     })
   );
+});
+
+/* ───────── 웹 푸시 ───────── */
+/*  click 시 열 주소. 기본 배포 주소(gonggongmoa-kr.pages.dev)로 적힌 링크를
+    이 서비스워커 scope 안 주소로 옮긴다 — arista-network.github.io/alttul-dongne/ 에서도 동작한다. */
+function pushTargetUrl(raw){
+  const scope = new URL(self.registration.scope);
+  let u;
+  try { u = new URL(raw || "./", scope.href); } catch (_) { return scope.href; }
+  if (u.origin === scope.origin) return u.href;
+  if ((u.protocol === "https:" || u.protocol === "http:") && (u.pathname === "/" || u.pathname === "/index.html")){
+    return scope.href + (u.search || "") + (u.hash || "");
+  }
+  return u.href;
+}
+
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { try { d = { body: event.data ? event.data.text() : "" }; } catch (__) { d = {}; } }
+  if (!d || typeof d !== "object") d = {};
+  const opts = {
+    body: d.body || "",
+    icon: "./goodprice/icon-192.png",
+    badge: "./goodprice/icon-192.png",
+    data: { url: d.url || "./" }
+  };
+  if (d.tag) opts.tag = String(d.tag);
+  event.waitUntil(self.registration.showNotification(d.title || "동네콕 새 소식", opts));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = pushTargetUrl(event.notification.data && event.notification.data.url);
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    let all = [];
+    try { all = await clients.matchAll({ type: "window", includeUncontrolled: true }); } catch (_) { all = []; }
+    for (const c of all){
+      if (typeof c.url === "string" && c.url.indexOf(scope) === 0){
+        try { if ("navigate" in c) await c.navigate(target); } catch (_) {}
+        try { await c.focus(); } catch (_) {}
+        return;
+      }
+    }
+    try { await clients.openWindow(target); } catch (_) {}
+  })());
 });

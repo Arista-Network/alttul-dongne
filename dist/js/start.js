@@ -5,6 +5,8 @@
   if (location.protocol !== 'https:' || location.hostname === 'appassets.androidplatform.net') return;
   if (!('serviceWorker' in navigator)) return;
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () {
+      if (window.NK.push && window.NK.push.refresh) window.NK.push.refresh();
+    }).catch(function () {});
   });
 })();

@@ -13,7 +13,7 @@
     events: '행사·강좌', festival: '우리 동네 행사', eventmap: '행사 지도', upcoming: '예정 행사', classes: '강좌·체험', classfilter: '강좌 조건',
     dates: '기간 선택', freeevents: '무료 행사', freeclass: '무료 강좌', support: '지원사업', gov: '개인 혜택', situation: '나의 상황',
     youth: '청년 1인 가구', business: '사업자·기관 지원', training: '직업 훈련', report: '정보 수정 요청', sent: '접수 완료', settings: '설정',
-    theme: '화면 테마', font: '글자 크기', privacy: '개인정보와 권한', about: '앱 정보', loading: '불러오는 중', error: '작업을 마치지 못했어요',
+    theme: '화면 테마', font: '글자 크기', notify: '새 소식 알림', privacy: '개인정보와 권한', about: '앱 정보', loading: '불러오는 중', error: '작업을 마치지 못했어요',
     offline: '인터넷 연결 확인', empty: '표시할 항목이 없어요', noresult: '검색 결과 없음', denied: '권한이 꺼져 있어요', external: '외부 페이지 이동',
     help: '사용 안내', shops: '착한가격', shopsMap: '착한가격 지도', toilets: '화장실', toiletsMap: '화장실 지도', facilities: '공공시설',
     facilitiesMap: '공공시설 지도', rental: '물품 대여', rentalMap: '물품 대여 지도', energy: '에너지바우처', energyMap: '에너지바우처 지도',
