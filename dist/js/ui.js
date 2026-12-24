@@ -255,7 +255,7 @@
       pts.forEach(function (it) {
         var selected = opts.selectedKey && opts.selectedKey === it.key;
         var m = window.L.marker([Number(it.lat), Number(it.lng)], {
-          icon: window.L.divIcon({ className: 'nk-pin' + (selected ? ' selected' : ''), html: '', iconSize: [28, 36], iconAnchor: [14, 34] }),
+          icon: window.L.divIcon({ className: 'nk-pin' + (selected ? ' selected' : ''), html: '', iconSize: [28, 36], iconAnchor: [14, 31] }),
           title: it.name, alt: it.name, keyboard: true, riseOnHover: true
         });
         m.on('click', function () { if (opts.onPick) opts.onPick(it); });

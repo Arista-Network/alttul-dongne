@@ -1,13 +1,14 @@
-/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-2) + 웹 푸시.
+/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-3) + 웹 푸시.
    V4.0(15px 기본 글자) 셸 자산을 프리캐시한다. v4-1: 웹 푸시(새 소식 알림 받기) — js/push.js 추가, push/notificationclick 핸들러.
    v4-2: 앱 아이콘·헤더 로고를 새 동네콕(집+핀) 디자인으로 교체(goodprice/icon-*, js/ui.js).
+   v4-3: Leaflet 지도 핀(.nk-pin) 좌표 밀림 수정 — position:absolute 복원, 핀 끝점 기준 iconAnchor [14,31], CSS 기하 정렬(v4.css·js/ui.js).
    화면(navigation)은 네트워크 우선, 실패하면 캐시된 index.html.
    앱 셸(html·css·js·폰트·아이콘·로컬 Leaflet)은 캐시 우선 + 뒤에서 갱신.
    데이터(.json)와 하위 앱(goodprice·public-facilities·local-events)은 캐시하지 않고 네트워크로 바로 보낸다.
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
    https 배포에서만 등록된다(js/start.js 참고).
    푸시 페이로드: push-hub Worker 가 보낸 {title, body?, url?, tag?} JSON. */
-const CACHE = "dongnekok-v4-2";
+const CACHE = "dongnekok-v4-3";
 const ASSETS = [
   "./",
   "./index.html",
