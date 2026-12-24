@@ -73,7 +73,7 @@
     return head;
   };
   ui.seg = function (items, active, onPick, label) {
-    var wrap = h('div', { class: 'seg', role: 'tablist', 'aria-label': label || '보기 선택' });
+    var wrap = h('div', { class: 'seg' + (items.length === 2 ? ' two' : ''), role: 'tablist', 'aria-label': label || '보기 선택' });
     items.forEach(function (it) {
       var key = typeof it === 'string' ? it : it.key, text = typeof it === 'string' ? it : it.label;
       var b = h('button', { type: 'button', role: 'tab', text: text, attrs: { 'aria-selected': String(key === active), 'aria-pressed': String(key === active) } });
@@ -122,13 +122,22 @@
   };
   ui.guide = function (text) { return h('div', { class: 'guide-box', text: text }); };
 
-  /* 토스트 */
-  ui.toast = function (message) {
+  /* 토스트 (action: {label, onClick} — 삭제 취소 등) */
+  ui.toast = function (message, action) {
     var root = document.getElementById('toast-root');
     if (!root) return;
-    var t = h('div', { class: 'toast', role: 'status', text: message });
+    var t = h('div', { class: 'toast', role: 'status' });
+    t.appendChild(h('span', { text: message }));
+    var ms = 2600;
+    if (action && action.label && typeof action.onClick === 'function') {
+      var b = h('button', { type: 'button', class: 'toast-action', text: action.label });
+      b.addEventListener('click', function () { try { action.onClick(); } catch (e) {} if (t.parentNode) t.parentNode.removeChild(t); });
+      t.appendChild(b);
+      t.classList.add('has-action');
+      ms = 4200;
+    }
     root.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2600);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, ms);
   };
 
   /* 탑바 */

@@ -150,7 +150,17 @@
         return root;
       }
       res.rows.forEach(function (row) { list.appendChild(rowForPlace(ctx, row, 'category', res.hasGps)); });
-      tail.appendChild(ui.row({ icon: 'sort', title: '정렬', sub: { distance: '거리순', name: '이름순', latest: '최신순' }[pf.sort] || '', onClick: function () { app.openSheet('sort', { route: ctx.route, params: paramsOf(pf) }); } }));
+      tail.appendChild(ui.row({ icon: 'sort', title: '정렬', sub: { distance: '거리순', name: '이름순', latest: '최신순', price: '가격순' }[pf.sort] || '', onClick: function () { app.openSheet('sort', { route: ctx.route, params: paramsOf(pf) }); } }));
+      if (cat === 'rental') {
+        tail.appendChild(h('div', { class: 'card-box rental-more' },
+          h('h3', { text: '다른 지역도 찾아볼까요?' }),
+          h('p', { text: '공유누리에서 전국 대여 물품을 확인하세요.' }),
+          (function () {
+            var b = h('button', { type: 'button', class: 'btn-outline', text: '전국 물품 대여 검색 ↗' });
+            b.addEventListener('click', function () { ctx.navigate('external', { url: 'https://www.eshare.go.kr/UserPortal/adv/unifdSearch/UnifiedSearchMainView.do', label: '공유누리 전국 물품 검색' }); });
+            return b;
+          })()));
+      }
       if (opts.freeOnly) {
         tail.appendChild(ui.row({ icon: 'pin', title: '모두 보기', sub: '무료 필터를 풀고 전체 보기', onClick: function () { ctx.navigate(LIST_OF[cat], {}); } }));
       }
@@ -410,8 +420,7 @@
         (function () { var b = h('button', { type: 'button', class: 'btn-outline', text: saved ? '★ 관심 해제' : '☆ 관심' }); b.addEventListener('click', function () { toggleFav(ctx, item, cat, id); }); return b; })(),
         (function () { var b = h('button', { type: 'button', class: 'btn-outline', text: '상세보기' }); b.addEventListener('click', function () { ctx.navigate(detailRouteOf(cat), { cat: cat, id: id }); }); return b; })()));
       root.appendChild(h('div', { class: 'rows' },
-        ui.row({ icon: 'pin', title: '다른 핀 선택', sub: '지도로 돌아가기', onClick: function () { ctx.back(); } }),
-        ui.row({ icon: 'pen', title: '정보 수정 요청', onClick: function () { ctx.navigate('report', { cat: cat, id: id }); } })));
+        ui.row({ icon: 'pin', title: '다른 핀 선택', sub: '지도로 돌아가기', onClick: function () { ctx.back(); } })));
       return root;
     });
   }
@@ -455,6 +464,10 @@
       if (area) where.push(area);
       if (item.raw.reference || info.updated) where.push('자료 기준 ' + (item.raw.reference || info.updated));
       if (where.length) root.appendChild(h('div', { class: 'info-box', text: where.join(' · ') }));
+      if (NK.v41 && NK.v41.topExtras) {
+        var top = NK.v41.topExtras(ctx, item);
+        if (top) root.appendChild(top);
+      }
       root.appendChild(h('div', { class: 'pad-bottom' }));
 
       var url = info.url || item.raw.url || item.raw.website || '';
@@ -507,9 +520,6 @@
         if (sec.text) box.appendChild(h('div', { class: 'prose', text: sec.text }));
         root.appendChild(box);
       });
-
-      root.appendChild(h('div', { class: 'rows' },
-        ui.row({ icon: 'pen', title: '정보 수정 요청', onClick: function () { ctx.navigate('report', { cat: item.cat, id: item.id }); } })));
 
       var src = '출처: ' + (info.source || '공공데이터') + (info.updated ? ' · 기준일 ' + info.updated : '');
       root.appendChild(h('p', { class: 'source-line', text: src + (info.footnote ? '\n' + info.footnote : '') }));

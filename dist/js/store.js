@@ -6,7 +6,8 @@
     favorites: 'gonggongmoa:favorites', keywords: 'gonggongmoa:interest-keywords', seen: 'gonggongmoa:seen-benefits',
     conditions: 'gonggongmoa:support-conditions', night: 'gonggongmoa:night',
     home: 'dongnekok:v4:home', map: 'dongnekok:v4:map', news: 'dongnekok:v4:news', font: 'dongnekok:v4:font',
-    recent: 'dongnekok:v4:recent', vibrate: 'dongnekok:v4:vibrate', started: 'dongnekok:v4:started', filter: 'dongnekok:v4:filter'
+    recent: 'dongnekok:v4:recent', vibrate: 'dongnekok:v4:vibrate', started: 'dongnekok:v4:started', filter: 'dongnekok:v4:filter',
+    compare: 'dongnekok:v4:compare', seenRev: 'dongnekok:v4:seen-benefit-rev'
   };
   var PROVINCES = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
   var FULL = { '서울': '서울특별시', '부산': '부산광역시', '대구': '대구광역시', '인천': '인천광역시', '광주': '광주광역시', '대전': '대전광역시', '울산': '울산광역시', '세종': '세종특별자치시', '경기': '경기도', '강원': '강원특별자치도', '충북': '충청북도', '충남': '충청남도', '전북': '전북특별자치도', '전남': '전라남도', '경북': '경상북도', '경남': '경상남도', '제주': '제주특별자치도' };
@@ -201,8 +202,153 @@
     saveFilter: function (f) { writeJSON(K.filter, f); },
     /* 기존 키 읽기 호환(변형하지 않음) */
     readLegacySeen: function () { return readJSON(K.seen, null); },
-    readLegacyKeywords: function () { return readJSON(K.keywords, []); }
+    readLegacyKeywords: function () { return readJSON(K.keywords, []); },
+
+    /* ── V4.1: 관심 키워드 (gonggongmoa:interest-keywords 호환) ── */
+    readKeywords: function () {
+      var raw = readJSON(K.keywords, []);
+      if (!Array.isArray(raw)) return [];
+      var out = [];
+      raw.forEach(function (w) {
+        if (typeof w !== 'string') return;
+        var t = w.replace(/\s+/g, ' ').trim().slice(0, 24);
+        if (t && out.indexOf(t) < 0) out.push(t);
+      });
+      return out;
+    },
+    saveKeywords: function (list) {
+      var out = [];
+      (list || []).forEach(function (w) {
+        var t = String(w || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        if (t && out.indexOf(t) < 0) out.push(t);
+      });
+      return writeJSON(K.keywords, out.slice(0, 30));
+    },
+
+    /* ── V4.1: 내 조건 (gonggongmoa:support-conditions 한 번만 이관) ──
+       나이(band) 단일 · 일·학교/집·가족/지원 필요 태그 복수 */
+    COND_BANDS: [['10', '10대', 10, 19], ['20', '20대', 20, 29], ['30', '30대', 30, 39], ['40', '40대', 40, 49], ['50', '50대', 50, 59], ['60', '60대', 60, 69], ['70', '70대 이상', 70, 120]],
+    COND_TAGS: [
+      { group: '일·학교', key: 'student', label: '학생', codes: ['0317', '0318', '0319', '0320'], re: '학생|대학생|초등|중학|고등|학교' },
+      { group: '일·학교', key: 'job', label: '구직 중', codes: ['0327'], re: '구직|취업|실업|재취업|내일배움|직업훈련' },
+      { group: '일·학교', key: 'work', label: '직장인', codes: ['0326'], re: '직장인|재직|근로자' },
+      { group: '일·학교', key: 'smallbiz', label: '자영업', codes: ['1101', '1102', '1103', '1201', '1202', '1299'], re: '소상공인|자영업|사업자|창업|점포|전통시장' },
+      { group: '일·학교', key: 'retired', label: '은퇴', codes: [], re: '은퇴|퇴직|고령|어르신|노인|기초연금|장기요양' },
+      { group: '집·가족', key: 'single', label: '1인 가구', codes: ['0404'], re: '1인\\s*가구|독거|단독' },
+      { group: '집·가족', key: 'nohouse', label: '무주택', codes: ['0412'], re: '무주택|전세|월세|주거급여|임차' },
+      { group: '집·가족', key: 'parenting', label: '육아', codes: ['0301', '0302', '0303'], re: '임신|출산|난임|육아|영유아|신생아|부모급여|아동수당' },
+      { group: '집·가족', key: 'multichild', label: '다자녀', codes: ['0411'], re: '다자녀|다둥이|셋째|둘째|세\\s*자녀|2자녀|3자녀' },
+      { group: '집·가족', key: 'singleparent', label: '한부모', codes: ['0403'], re: '한부모|조손|미혼모|미혼부' },
+      { group: '지원 필요', key: 'disability', label: '장애 지원', codes: ['0328'], re: '장애' },
+      { group: '지원 필요', key: 'lowincome', label: '저소득', codes: ['0201', '0202', '0203', '0204'], re: '기초생활|차상위|저소득|수급자|중위소득|생계급여|의료급여' },
+      { group: '지원 필요', key: 'care', label: '돌봄', codes: [], re: '돌봄|간병|요양|가사' }
+    ],
+    COND_GROUP_LABEL: ['일·학교', '집·가족', '지원 필요'],
+    readConditions: function () {
+      var raw = readJSON(K.conditions, null);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+      var bandKeys = store.COND_BANDS.map(function (b) { return b[0]; });
+      var validKeys = store.COND_TAGS.map(function (t) { return t.key; });
+      var band = raw.band !== undefined && raw.band !== null ? String(raw.band) : null;
+      if (band && bandKeys.indexOf(band) < 0) band = null;
+      if (!band && Number.isInteger(raw.age)) {
+        store.COND_BANDS.forEach(function (b) { if (raw.age >= b[2] && raw.age <= b[3]) band = b[0]; });
+      }
+      var tags = Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === 'string'; }) : [];
+      var legacyTags = Array.isArray(raw.legacyTags) ? raw.legacyTags.slice() : [];
+      if (raw.v41 !== 1) {
+        /* 한 번만 이관: 예전 태그 ID를 새 태그 ID로 매핑하고, 대응 없는 값은 legacyTags로 보존 */
+        var MAP = { job: 'job', work: 'work', student: 'student', startup: 'smallbiz', smallbiz: 'smallbiz', single: 'single', multichild: 'multichild', singleparent: 'singleparent', nohouse: 'nohouse', pregnant: 'parenting', disability: 'disability', lowincome: 'lowincome' };
+        var next = [];
+        function addTag(k) { if (k && validKeys.indexOf(k) > -1 && next.indexOf(k) < 0) next.push(k); else if (k && validKeys.indexOf(k) < 0 && legacyTags.indexOf(k) < 0) legacyTags.push(k); }
+        tags.forEach(function (t) { addTag(MAP[t] || t); });
+        var v4 = raw.v4 && typeof raw.v4 === 'object' ? raw.v4 : {};
+        if (v4.single) addTag('single');
+        if (v4.biz) addTag('smallbiz');
+        if (v4.senior) addTag('retired');
+        if (v4.youth && legacyTags.indexOf('youth') < 0) legacyTags.push('youth');
+        tags = next;
+        writeJSON(K.conditions, Object.assign({}, raw, { band: band, tags: tags, legacyTags: legacyTags, v41: 1 }));
+      } else {
+        tags = tags.filter(function (t, i, a) { return validKeys.indexOf(t) > -1 && a.indexOf(t) === i; });
+      }
+      return { band: band, tags: tags, legacyTags: legacyTags };
+    },
+    saveConditions: function (next) {
+      var raw = readJSON(K.conditions, null);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+      var validKeys = store.COND_TAGS.map(function (t) { return t.key; });
+      var bandKeys = store.COND_BANDS.map(function (b) { return b[0]; });
+      var band = next && next.band && bandKeys.indexOf(String(next.band)) > -1 ? String(next.band) : null;
+      var tags = [];
+      ((next && next.tags) || []).forEach(function (t) { if (validKeys.indexOf(t) > -1 && tags.indexOf(t) < 0) tags.push(t); });
+      raw.band = band;
+      raw.tags = tags;
+      raw.v41 = 1;
+      if (!Array.isArray(raw.legacyTags)) raw.legacyTags = [];
+      return writeJSON(K.conditions, raw);
+    },
+    conditionSummary: function () {
+      var c = store.readConditions();
+      var parts = [];
+      if (c.band) { var b = store.COND_BANDS.filter(function (x) { return x[0] === c.band; })[0]; if (b) parts.push(b[1]); }
+      var labels = c.tags.map(function (k) { var t = store.COND_TAGS.filter(function (x) { return x.key === k; })[0]; return t ? t.label : ''; }).filter(Boolean);
+      if (labels.length) parts.push(labels.slice(0, 3).join(' · ') + (labels.length > 3 ? ' 외 ' + (labels.length - 3) : ''));
+      return parts.join(' · ');
+    },
+
+    /* ── V4.1: 착한가격 비교(최대 2곳) ── */
+    readCompare: function () {
+      var raw = readJSON(K.compare, []);
+      return Array.isArray(raw) ? raw.filter(function (id) { return typeof id === 'string'; }).slice(0, 2) : [];
+    },
+    toggleCompare: function (id) {
+      var list = store.readCompare();
+      var at = list.indexOf(String(id));
+      if (at > -1) { list.splice(at, 1); writeJSON(K.compare, list); return { ok: true, on: false }; }
+      if (list.length >= 2) return { ok: false, on: false, full: true };
+      list.push(String(id)); writeJSON(K.compare, list); return { ok: true, on: true };
+    },
+    clearCompare: function () { writeJSON(K.compare, []); },
+
+    /* ── V4.1: 착한가격 관심 업소 (goodprice:favorites 호환) ── */
+    readGoodpriceFavorites: function () {
+      var raw = readJSON('goodprice:favorites', []);
+      return Array.isArray(raw) ? raw.filter(function (id) { return typeof id === 'string'; }) : [];
+    },
+    isShopSaved: function (id) {
+      var sid = String(id);
+      if (store.readGoodpriceFavorites().indexOf(sid) > -1) return true;
+      return store.readFavorites().some(function (f) { return f.source === 'shops' && String(f.id) === sid; });
+    },
+    toggleShopFavorite: function (item) {
+      var sid = String(item.id);
+      var list = store.readFavorites();
+      var has = list.some(function (f) { return f.source === 'shops' && String(f.id) === sid; });
+      var gpf = store.readGoodpriceFavorites();
+      if (!has) {
+        var entry = { source: 'shops', id: sid, kind: 'place', name: item.name || '', route: 'shopdetail', hash: U_hash(item.name || '', sid), modified: '', addedAt: new Date().toISOString() };
+        list.push(entry); store.writeFavorites(list);
+      } else {
+        store.writeFavorites(list.filter(function (f) { return !(f.source === 'shops' && String(f.id) === sid); }));
+      }
+      var gi = gpf.indexOf(sid);
+      if (!has && gi < 0) gpf.push(sid);
+      if (has && gi > -1) gpf.splice(gi, 1);
+      try { localStorage.setItem('goodprice:favorites', JSON.stringify(gpf)); } catch (e) {}
+      return !has;
+    },
+    shopFavoriteIds: function () {
+      var out = store.readGoodpriceFavorites().slice();
+      store.readFavorites().forEach(function (f) { if (f.source === 'shops' && out.indexOf(String(f.id)) < 0) out.push(String(f.id)); });
+      return out;
+    }
   };
+  function U_hash(a, b) {
+    var s = String(a) + String(b), x = 5381;
+    for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0;
+    return x.toString(36);
+  }
 
   function applyFont(f) {
     var root = document.documentElement;

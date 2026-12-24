@@ -18,18 +18,62 @@
     b.addEventListener('click', function () { ctx.navigate(entry.route, entry.params); });
     return b;
   }
-  function openPrefs(ctx) { app.openSheet('prefs'); }
+  function openPrefs(ctx) { ctx.navigate('newsprefs'); }
+
+  /* V4.1: 홈 지역 카드(내 위치로 찾은 지역 / 선택 지역) */
+  function homeRegionCard(ctx) {
+    var place = store.place;
+    var card = h('div', { class: 'region-card' });
+    var head = h('div', { class: 'region-card-head' });
+    head.appendChild(h('h2', { text: place ? '내 위치로 찾은 지역' : '선택 지역' }));
+    var act = h('button', { type: 'button', class: 'link-inline', text: place ? '해제' : '위치 찾기' });
+    act.setAttribute('aria-label', place ? '내 위치 사용 해제' : '내 위치로 찾기');
+    act.addEventListener('click', function () {
+      if (store.place) {
+        store.clearPlace();
+        ui.syncHeader();
+        ui.toast('내 위치 사용을 해제했어요. 선택한 지역 기준으로 보여 드려요');
+        app.refresh();
+      } else ctx.navigate('loc');
+    });
+    head.appendChild(act);
+    card.appendChild(head);
+    var label = place ? (place.district || place.label || store.regionLabel()) : store.regionLabel();
+    var sub = place ? '내 위치 주변 기준 · ' + store.regionLabel() + ' 고르기' : '지역 변경';
+    var rowBtn = h('button', { type: 'button', class: 'region-card-row', aria: { label: label + ' · ' + sub } },
+      h('span', { class: 'row-ic' }, icon('pin')),
+      h('span', { class: 'row-main' }, h('span', { class: 'row-title', text: label }), h('span', { class: 'row-sub', text: sub })),
+      icon('arrow', 'chev'));
+    rowBtn.addEventListener('click', function () { ctx.navigate('region'); });
+    card.appendChild(rowBtn);
+    return card;
+  }
+  function alertsBanner(alerts) {
+    var parts = [];
+    if (alerts.freshCount) parts.push('새 혜택 ' + alerts.freshCount + '건');
+    if (alerts.changedCount) parts.push('변경 ' + alerts.changedCount + '건');
+    var b = h('button', { type: 'button', class: 'alert-banner', aria: { label: parts.join(' · ') + ' · 혜택 변경 내역 보기' } },
+      h('span', { class: 'alert-ic' }, icon('bell')),
+      h('span', { class: 'alert-main' }, h('strong', { text: '새 혜택·변경 알림' }), h('span', { text: parts.join(' · ') + ' · 관심 조건과 저장한 혜택 기준' })),
+      icon('arrow', 'chev'));
+    b.addEventListener('click', function () { app.push('benefitalerts', {}); });
+    return b;
+  }
+  NK.alertsBanner = alertsBanner;
 
   /* ── 홈 ── */
   function homeView(ctx) {
     var folded = ctx.route === 'fold';
     ctx.chrome({ brand: true, title: '동네콕', back: folded ? stackHasParent(ctx) : false });
     var root = h('div');
+    root.appendChild(homeRegionCard(ctx));
     var layout = h('div', { class: 'home-layout' });
     var main = h('div', { class: 'home-main' });
     var side = h('div', { class: 'home-side' });
     layout.appendChild(main); layout.appendChild(side); root.appendChild(layout);
 
+    var bannerHost = h('div', { class: 'home-banner-host' });
+    main.appendChild(bannerHost);
     var searchBtn = h('button', { type: 'button', class: 'search-pill', aria: { label: '장소나 시설 검색' } }, icon('search'), h('span', { text: '장소나 시설 검색' }));
     searchBtn.addEventListener('click', function () { ctx.navigate('search'); });
     main.appendChild(searchBtn);
@@ -63,11 +107,14 @@
     side.insertBefore ? side.insertBefore(newsBox, actions) : side.appendChild(newsBox);
 
     var docs = store.readNews();
-    if (!docs.show) return root;
-    return data.newsItems().then(function (news) {
-      if (!news.length) return root;
+    var newsPromise = docs.show ? data.newsItems() : Promise.resolve([]);
+    var alertPromise = (NK.alerts && NK.alerts.ensure) ? NK.alerts.ensure().catch(function () { return null; }) : Promise.resolve(null);
+    return Promise.all([newsPromise, alertPromise]).then(function (arr) {
+      var news = arr[0] || [], alerts = arr[1];
+      if (alerts && alerts.total) bannerHost.appendChild(alertsBanner(alerts));
+      if (!docs.show || !news.length) return root;
       var wrap = h('div');
-      var head = ui.sectionHead('관심 소식', '⚙ 설정', function () { openPrefs(ctx); });
+      var head = ui.sectionHead('관심 소식', '주제 설정', function () { openPrefs(ctx); });
       head.querySelector('.link').setAttribute('aria-label', '관심 소식 설정');
       wrap.appendChild(head);
       var list = h('div', { class: 'home-news' });
@@ -158,15 +205,15 @@
     var defs = [
       ['layers', '전체 카테고리', function () { ctx.navigate('all'); }],
       ['pin', '바로 찾기', function () { ctx.navigate('lower'); }],
+      ['pin', '물품 대여', function () { ctx.navigate('rental'); }],
       ['pin', '지역 변경', function () { ctx.navigate('region'); }],
       ['pin', '내 위치 새로고침', function () { ctx.navigate('loc'); }],
       ['pen', '홈 편집', function () { ctx.navigate('edit'); }],
-      ['heart', '관심 소식 설정', function () { openPrefs(ctx); }],
-      ['bell', '새 소식 알림 받기', function () { ctx.navigate('notify'); }],
-      ['pen', '정보 수정 요청', function () { ctx.navigate('report'); }],
-      ['settings', '설정', function () { ctx.navigate('settings'); }]
+      ['heart', '관심 소식 설정', function () { openPrefs(ctx); }]
     ];
     defs.forEach(function (d) { root.appendChild(ui.row({ icon: d[0], title: d[1], onClick: d[2] })); });
+    if (NK.push && NK.push.row) root.appendChild(NK.push.row({ onOpen: function () { ctx.navigate('notify'); } }));
+    root.appendChild(ui.row({ icon: 'settings', title: '설정', onClick: function () { ctx.navigate('settings'); } }));
     return root;
   };
 
@@ -410,7 +457,7 @@
       var next = !store.readVibrate(); store.saveVibrate(next); app.refresh(); if (next) store.vibrate(12);
     } });
     root.appendChild(vibRow);
-    if (NK.push && NK.push.row) root.appendChild(NK.push.row());
+    if (NK.push && NK.push.row) root.appendChild(NK.push.row({ onGuide: function () { ctx.navigate('permissionguide'); } }));
     root.appendChild(ui.row({ icon: 'pin', title: '도움말', onClick: function () { ctx.navigate('help'); } }));
     root.appendChild(ui.row({ icon: 'pin', title: '개인정보와 권한', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(ui.row({ icon: 'pin', title: '앱 정보', onClick: function () { ctx.navigate('about'); } }));
@@ -453,13 +500,24 @@
   };
   S.privacy = function (ctx) {
     var root = h('div');
-    root.appendChild(ui.guide('동네콕은 로그인 없이 쓰는 기기 저장 방식이에요. 관심 목록·설정·최근 검색은 이 기기에만 저장되고, 현재 위치 좌표는 기록에 남기지 않아요.'));
+    root.appendChild(ui.guide('필요한 기능을 사용할 때만 권한을 요청해요. 동네콕은 로그인 없이 쓰는 기기 저장 방식이에요.'));
     root.appendChild(h('div', { class: 'rows' },
-      ui.row({ icon: 'pin', title: '권한 관리', sub: '기기 위치 권한 · 앱 설정 화면 이동은 미연동', onClick: function () { ui.toast('기기 설정 > 앱 > 이 브라우저/동네콕에서 위치 권한을 바꿀 수 있어요'); } }),
+      ui.row({ icon: 'pin', title: '권한 관리', sub: '위치 · 알림 권한 허용 방법', onClick: function () { ctx.navigate('permissionguide'); } }),
       ui.row({ icon: 'settings', title: '개인정보 처리방침', sub: '운영 사이트의 처리방침 문서', onClick: function () { ctx.navigate('external', { url: 'https://gonggongmoa-kr.pages.dev/privacy.html', label: '개인정보 처리방침' }); } })));
-    root.appendChild(ui.sectionHead('저장되는 정보'));
-    root.appendChild(h('div', { class: 'prose', text: '· 선택한 지역(시·도·시·군·구)\n· 관심 저장한 장소·행사·지원사업 ID\n· 홈 바로가기 6개, 지도 접기, 관심 소식 설정, 글자 크기, 테마\n· 최근 검색어(기기 내) · 진동 피드백 설정\n· 웹 푸시 구독(‘새 소식 알림 받기’를 켰을 때만): 브라우저가 만든 푸시 구독 주소' }));
-    root.appendChild(h('p', { class: 'note', text: '공공데이터포털·행정안전부·지방자치단체 등 공개 자료를 정리해 보여 드리는 민간 서비스입니다.' }));
+    root.appendChild(h('h3', { class: 'sec-title', text: '이 기기에 저장되는 정보' }));
+    root.appendChild(h('div', { class: 'card-box' },
+      h('strong', { text: '최근 검색어 · 선택 지역' }),
+      h('p', { text: '검색과 지역 선택을 이어갈 때 사용해요.' }),
+      h('strong', { text: '관심 목록 · 내 조건 · 관심 키워드 · 진동 설정' }),
+      h('p', { text: '직접 선택한 맞춤 정보와 사용 환경이에요.' })));
+    root.appendChild(h('h3', { class: 'sec-title', text: '알림 서버에 저장되는 정보' }));
+    root.appendChild(h('div', { class: 'card-box' },
+      h('strong', { text: '웹 푸시 구독 주소' }),
+      h('p', { text: '알림 발송에만 사용해요. 알림을 끄면 서버에서 지워집니다.' })));
+    var manage = h('button', { type: 'button', class: 'btn-outline', text: '새 소식 알림 관리' });
+    manage.addEventListener('click', function () { ctx.navigate('notify'); });
+    root.appendChild(h('div', { class: 'pad-bottom' }), manage);
+    root.appendChild(h('p', { class: 'note', text: '현재 위치 좌표는 기록에 남기지 않아요. 공공데이터포털·행정안전부·지방자치단체 등 공개 자료를 정리해 보여 드리는 민간 서비스입니다.' }));
     return root;
   };
   S.about = function (ctx) {
@@ -483,50 +541,11 @@
     root.appendChild(h('div', { class: 'rows' },
       ui.row({ icon: 'pin', title: '지역 설정', sub: '시·도와 시·군·구를 골라 내 동네 기준으로 보기', onClick: function () { ctx.navigate('region'); } }),
       ui.row({ icon: 'list', title: '지도 없이 찾기', sub: '주변 장소를 목록으로 보기', onClick: function () { ctx.navigate('list'); } }),
-      ui.row({ icon: 'heart', title: '맞춤 소식 설정', sub: '홈 관심 소식 주제와 순서 고르기', onClick: function () { openPrefs(ctx); } }),
-      ui.row({ icon: 'pen', title: '정보 수정 요청', sub: '잘못된 정보를 운영 기관에 알리기', onClick: function () { ctx.navigate('report'); } })));
+      ui.row({ icon: 'heart', title: '맞춤 소식 설정', sub: '홈 관심 소식 주제와 순서 고르기', onClick: function () { openPrefs(ctx); } })));
     root.appendChild(ui.sectionHead('이렇게 써요'));
-    root.appendChild(h('div', { class: 'prose', text: '1. 홈에서 바로가기 여섯 개로 주차장·화장실·공공시설·착한가격·행사·지원사업을 찾아요.\n2. 주변 탭에서 가까운 곳을 지도와 목록으로 봐요. 핀을 누르면 길찾기와 관심 저장을 할 수 있어요.\n3. 관심 탭에는 저장한 장소·행사·지원사업이 모여요.\n4. 전체 메뉴에서 지역·홈 편집·설정을 바꿔요.\n5. 글자 크기와 테마는 설정에서 바로 바뀌어요.' }));
+    root.appendChild(h('div', { class: 'prose', text: '1. 홈에서 바로가기 여섯 개로 주차장·화장실·공공시설·착한가격·행사·지원사업을 찾아요.\n2. 주변 탭에서 가까운 곳을 지도와 목록으로 봐요. 핀을 누르면 길찾기와 관심 저장을 할 수 있어요.\n3. 관심 탭에는 저장한 장소·행사·지원사업과 내 조건·관심 키워드가 모여요.\n4. 전체 메뉴에서 지역·홈 편집·설정을 바꿔요.\n5. 글자 크기와 테마는 설정에서 바로 바뀌어요.' }));
     root.appendChild(h('p', { class: 'note', text: '지도 제공사 표기를 유지하고, 지도 배경을 길찾기에 쓰지 않습니다. 요금·운영 시간은 기관 원문을 확인해 주세요.' }));
     return root;
-  };
-
-  /* ── 정보 수정 요청 ── */
-  var reportCtx = null;
-  S.report = function (ctx) {
-    var cat = ctx.params.cat || '', id = ctx.params.id || '';
-    var root = h('div');
-    root.appendChild(ui.guide('잘못된 정보를 알려 주세요. 온라인 접수처는 아직 연결되지 않아 공식 문의처 안내만 보여 드려요.'));
-    var target = h('input', { class: 'field', type: 'text', placeholder: '장소·공고 이름', attrs: { 'aria-label': '수정이 필요한 대상' } });
-    var msg = h('textarea', { class: 'field textarea', placeholder: '수정이 필요한 내용을 적어 주세요', attrs: { 'aria-label': '수정이 필요한 내용' } });
-    var status = h('div');
-    var load = Promise.resolve(null);
-    if (cat && id) load = data.findItem(cat, id).catch(function () { return null; });
-    root.appendChild(h('label', { class: 'note', text: '대상' })); root.appendChild(target);
-    root.appendChild(h('label', { class: 'note', text: '수정이 필요한 내용' })); root.appendChild(msg);
-    root.appendChild(h('div', { class: 'pad-bottom' }));
-    var send = h('button', { type: 'button', class: 'btn-primary', text: '보내기' });
-    send.addEventListener('click', function () {
-      if (!msg.value.trim()) { ui.toast('수정이 필요한 내용을 먼저 적어 주세요'); try { msg.focus(); } catch (e) {} return; }
-      status.replaceChildren();
-      var d = reportCtx && reportCtx.source ? '공식 문의처: ' + reportCtx.source + (reportCtx.url ? ' · ' + reportCtx.url : '') : '';
-      status.appendChild(ui.state({ icon: 'info', title: '온라인 접수는 아직 연결되지 않았어요', desc: '보내신 내용은 기관으로 전송되지 않았어요. 아래 공식 문의처나 원문 안내로 알려 주세요. ' + d, actions: [
-        { label: '대상 상세로 돌아가기', onClick: function () { ctx.back(); } }] }));
-    });
-    root.appendChild(send);
-    root.appendChild(status);
-    return load.then(function (item) {
-      if (item) {
-        reportCtx = { name: item.name, source: item.raw.operator || item.raw.org || item.raw.institution || item.raw.host || item.raw.agency || item.badge, url: data.detailOf(item).url || '' };
-        target.value = item.name;
-        ctx.chrome({ title: '정보 수정 요청' });
-        root.insertBefore(h('div', { class: 'info-box', text: '공식 문의처: ' + (reportCtx.source || '운영 기관') + (reportCtx.url ? '\n' + reportCtx.url : '') }), status);
-      }
-      return root;
-    });
-  };
-  S.sent = function (ctx) {
-    return ui.state({ icon: 'check', title: '접수 완료', desc: '요청이 접수됐어요. (접수 응답을 받은 경우에만 이 화면을 보여 줍니다. 현재 온라인 접수처는 미연동이에요.)', actions: [{ label: '홈으로', primary: true, onClick: function () { app.switchTab('home'); } }] });
   };
 
   /* ── 외부 페이지·길찾기·전화·공유·관심 저장 ── */
@@ -624,14 +643,16 @@
   };
   S.unsave = function (ctx) {
     var cat = ctx.params.cat || '', id = ctx.params.id || '';
-    return data.findItem(cat, id).then(function (item) {
+    var kind = ctx.params.kind || '';
+    return data.findItem(cat, id).catch(function () { return null; }).then(function (item) {
       var name = item ? item.name : (ctx.params.name || '선택한 항목');
       var root = h('div');
       root.appendChild(ui.state({ icon: 'heart', title: '관심에서 해제할까요?', desc: name }));
       root.appendChild(h('div', { class: 'btn-row single' }, mkBtn('해제', 'btn-primary', function () {
-        if (item) { var entry = favEntry(item); store.removeFavorite(store.favKey(entry)); }
+        var entry = item ? favEntry(item) : { source: cat, id: id, kind: kind || 'place' };
+        store.removeFavorite(store.favKey(entry));
         ui.toast('관심에서 해제했어요');
-        if (ctx.route === 'unsave' && ctx.params.from === 'fav') { ctx.back(); } else ctx.back();
+        ctx.back();
       })));
       root.appendChild(h('div', { class: 'btn-row single' }, mkBtn('취소', 'btn-outline', function () { ctx.back(); })));
       return root;
@@ -641,7 +662,9 @@
   function favEntry(item) {
     var route = data.detailRouteFor(item.cat);
     var kind = item.cat === 'classes' || item.cat === 'events' ? 'event' : (item.cat === 'gov24' || item.cat === 'business' || item.cat === 'training' ? 'support' : 'place');
-    return { source: item.cat, id: item.id, kind: kind, name: item.name, route: route, hash: U.hashStr(item.name + item.id), modified: (item.raw && (item.raw.modified || item.raw.reference)) || '', addedAt: '' };
+    var entry = { source: item.cat, id: item.id, kind: kind, name: item.name, route: route, hash: U.hashStr(item.name + item.id), modified: (item.raw && (item.raw.modified || item.raw.reference)) || '', addedAt: '' };
+    if (item.cat === 'gov24' && data.benefitHash) entry.h = data.benefitHash(item.raw || {});
+    return entry;
   }
 
   /* ── 상태 화면 ── */
@@ -755,9 +778,11 @@
     root.appendChild(h('div', { class: 'pad-bottom' }));
     var apply = h('button', { type: 'button', class: 'btn-primary', text: '순서 적용' });
     apply.addEventListener('click', function () {
-      NK.draftNews.order = NK.draftNews.order.slice();
-      app.state.pendingSheet = { name: 'prefs', params: { keepDraft: '1' } };
-      ctx.back();
+      var cur = store.readNews();
+      store.saveNews({ topics: cur.topics.slice(), order: NK.draftNews.order.slice(), show: cur.show });
+      NK.draftNews = null;
+      ui.toast('소식 순서를 저장했어요');
+      app.back();
     });
     root.appendChild(apply);
     return root;

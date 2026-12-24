@@ -49,7 +49,9 @@
         else if (cat === 'energy') rows = raw.rows || [];
         else if (cat === 'rental') rows = raw || [];
         else if (Array.isArray(raw.rows)) rows = raw.rows;
-        return normalize(cat, rows, raw.meta || {});
+        var metaOut = raw.meta || {};
+        if (!raw.meta) { ['total', 'checkedDate', 'reference', 'source'].forEach(function (k) { if (raw[k] !== undefined) metaOut[k] = raw[k]; }); }
+        return normalize(cat, rows, metaOut);
       });
     });
   };
@@ -159,6 +161,20 @@
     var fallback = opts.fallback !== false;
     return data.loadRaw(cat).then(function (payload) {
       var items = cat === 'spaces' ? spacesFilter(payload.items) : payload.items;
+      /* V4.1: 개인 혜택(gov24)은 전국 공통 혜택 + 시·도 + 해당 시·군·구를 함께 보여 준다.
+         (기존에는 시·군·구 항목이 하나라도 있으면 전국·시·도 혜택이 빠져 목록이 너무 좁아졌다.) */
+      if (cat === 'gov24') {
+        if (!province) return { items: items.slice(), scope: 'all', note: '', payload: payload };
+        var govItems = items.filter(function (it) {
+          var pv = String(it.region || '').trim();
+          if (!pv) return true;
+          if (!provinceMatch(it, province)) return false;
+          var ds = String(it.district || '').trim();
+          if (district && ds && !districtMatch(it, district)) return false;
+          return true;
+        });
+        return { items: govItems, scope: district ? 'district' : 'province', note: '', payload: payload };
+      }
       var provinceItems = province ? items.filter(function (it) { return provinceMatch(it, province); }) : items.slice();
       if (!province) return { items: provinceItems, scope: 'all', note: '', payload: payload };
       if (!district) return { items: provinceItems, scope: 'province', note: '', payload: payload };
@@ -469,5 +485,192 @@
   /* ── 라우트→상세 화면 이름 ── */
   data.detailRouteFor = function (cat) {
     return { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail', classes: 'lesson', events: 'event', gov24: 'benefit', business: 'bizdetail', training: 'bizdetail' }[cat] || 'detail';
+  };
+
+  /* ══ V4.1 추가: 주요 제도 매뉴얼 · 이용처 디렉터리 · 착한가격 결제수단 · 공공시설 예약 ══ */
+  function textHash(value) {
+    var text = String(value || ''), hash = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; }
+    return ('00000000' + hash.toString(16)).slice(-8);
+  }
+  data.benefitHash = function (b) {
+    b = b || {};
+    return textHash([b.name, b.summary, b.target, b.content, b.criteria, b.how, b.deadline, b.endDate, b.status,
+      (b.methods || []).join(','), b.org, b.receive, b.dept, b.contact, b.url, b.modified].join('|'));
+  };
+  data.supportHash = function (row) {
+    row = row || {};
+    return textHash([row.name, row.summary, row.eligibility, row.deadline, row.org, row.receive, row.address, row.contact, row.url].join('|'));
+  };
+
+  /* 주요 제도 매뉴얼 (support.json, 5개 전국 제도) */
+  data.supportPrograms = function () {
+    return memo('supportPrograms', function () {
+      return fetchJSON(FILE.support).then(function (rows) {
+        return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.name && r.use && r.use.key; }).map(function (r) {
+          return { key: r.use.key, name: r.name, category: r.category || '', audience: r.audience || '', scope: r.scope || '', agency: r.agency || '', org: r.org || '', receive: r.receive || '', address: r.address || '', contact: r.contact || '', summary: r.summary || '', eligibility: r.eligibility || '', deadline: r.deadline || '', url: r.url || '', use: r.use, hash: data.supportHash(r), raw: r };
+        });
+      });
+    });
+  };
+  data.programFor = function (key) {
+    return data.supportPrograms().then(function (list) {
+      return list.filter(function (p) { return p.key === key; })[0] || null;
+    });
+  };
+
+  /* 이용처 디렉터리: childcare(아이돌봄 제공기관) · culture(문화누리카드 이용처) · sports(스포츠강좌 시설) */
+  var USE_FILES = { childcare: 'childcare-providers.json', culture: 'culture-directory.json', sports: 'sports-directory.json' };
+  var USE_LABEL = { childcare: '아이돌봄 제공기관', culture: '문화누리카드 이용처', sports: '스포츠강좌 시설' };
+  data.USE_LABEL = USE_LABEL;
+  data.directory = function (k) {
+    if (!USE_FILES[k]) return Promise.resolve({ k: k, items: [], meta: {} });
+    return memo('dir:' + k, function () {
+      return fetchJSON(USE_FILES[k]).then(function (raw) {
+        var rows = Array.isArray(raw) ? raw : (raw.rows || []);
+        var items = [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i] || {}, name = r.name || '';
+          if (!name) continue;
+          var address = r.address || '';
+          var region = r.region || '';
+          var district = r.district || (address ? addressDistrict(address) : '');
+          if (!address && district) {
+            var full = RegionFull[region] || region;
+            address = [full, district].filter(Boolean).join(' ');
+          }
+          var item = {
+            cat: 'use', k: k, id: U.hashStr([k, name, address, r.phone || ''].join('|')), name: name, address: address,
+            region: region, district: district, phone: r.phone || '', category: r.category || USE_LABEL[k],
+            lat: r.lat, lng: r.lng, raw: r
+          };
+          item.search = [item.name, item.address, item.category, item.phone].filter(Boolean).join(' ').toLowerCase();
+          items.push(item);
+        }
+        return { k: k, items: items, meta: { total: items.length, source: raw.source || '', reference: raw.reference || raw.checkedDate || '', totalReported: raw.total || items.length } };
+      });
+    });
+  };
+  var RegionFull = { '서울': '서울특별시', '부산': '부산광역시', '대구': '대구광역시', '인천': '인천광역시', '광주': '광주광역시', '대전': '대전광역시', '울산': '울산광역시', '세종': '세종특별자치시', '경기': '경기도', '강원': '강원특별자치도', '충북': '충청북도', '충남': '충청남도', '전북': '전북특별자치도', '전남': '전라남도', '경북': '경상북도', '경남': '경상남도', '제주': '제주특별자치도' };
+  data.useDirectory = function (k, opts) {
+    opts = opts || {};
+    var province = opts.province !== undefined ? opts.province : NK.store.region;
+    var district = opts.district !== undefined ? opts.district : NK.store.district;
+    var q = U.norm(opts.q || '');
+    return data.directory(k).then(function (payload) {
+      var items = payload.items;
+      var provinceItems = province ? items.filter(function (it) { return provinceMatch(it, province); }) : items.slice();
+      var scope = 'all', note = '', base = provinceItems;
+      if (province && district) {
+        var districtItems = provinceItems.filter(function (it) { return districtMatch(it, district); });
+        if (districtItems.length) { base = districtItems; scope = 'district'; }
+        else { scope = 'province'; note = (NK.store.fullName(province) || province) + ' 전체에서 찾았어요'; }
+      } else if (province) scope = 'province';
+      var rows = q ? base.filter(function (it) { return it.search.indexOf(q) > -1; }) : base;
+      return { k: k, items: rows, total: base.length, scope: scope, note: note, q: q, meta: payload.meta };
+    });
+  };
+
+  /* 착한가격: 대표(최저) 메뉴 가격 · 결제수단 */
+  data.shopLowest = function (item) {
+    var menus = (item && item.raw && item.raw.menus) || [];
+    var best = null, name = '';
+    menus.forEach(function (m) {
+      var p = Number(m && m.price);
+      if (isFinite(p) && p > 0 && (best === null || p < best)) { best = p; name = m.name || ''; }
+    });
+    return best === null ? null : { price: best, name: name };
+  };
+  data.shopLowestPrice = function (item) { var l = data.shopLowest(item); return l ? l.price : null; };
+  data.loadPayments = function () {
+    return memo('payments', function () {
+      return Promise.all([
+        fetchJSON('goodprice/data/payment-matches.json').catch(function () { return null; }),
+        fetchJSON('goodprice/data/payment-api-matches.json').catch(function () { return null; }),
+        fetchJSON('goodprice/data/currencies.json').catch(function () { return null; })
+      ]).then(function (res) {
+        return {
+          matches: res[0] && res[0].relations ? res[0] : null,
+          api: res[1] && res[1].matches ? res[1].matches : {},
+          currencies: res[2] && Array.isArray(res[2].entries) ? res[2].entries : []
+        };
+      });
+    });
+  };
+  var ONNURI_STORES = 'https://www.onnuri.gift/place/place-search';
+  var lastPayments = null;
+  function computeShopPayments(p, shop) {
+    var sid = String(shop.id || '');
+    var region = (shop.raw && shop.raw.region) || shop.region || '';
+    var district = (shop.raw && shop.raw.district) || shop.district || '';
+    function confirmedMatch(paymentId) {
+      var source = p.matches && p.matches.sources ? p.matches.sources[paymentId] : null;
+      var relation = p.matches && p.matches.relations ? p.matches.relations[paymentId] : null;
+      var result = relation ? relation[sid] : null;
+      return source && source.state === 'ok' && result && result.state === 'matched' ? result.match : undefined;
+    }
+    var mine = (p.currencies || []).filter(function (c) { return c.region === region && (c.issuer === region || c.issuer === district || (district || '').indexOf(c.issuer + ' ') === 0); });
+    var labels = [], unconfirmed = [];
+    mine.forEach(function (c) {
+      var hit = (p.api[sid] && p.api[sid][c.id]) || confirmedMatch(c.id);
+      if (hit) labels.push(c.name); else unconfirmed.push({ name: c.name, url: c.id === 'local-8c7ab11556cb' ? 'https://search.konacard.co.kr/payable-merchants/gangneung' : c.url });
+    });
+    var onnuri = confirmedMatch('onnuri');
+    if (onnuri && onnuri.digital) labels.push('디지털 온누리');
+    if (onnuri && onnuri.paper) labels.push('지류 온누리');
+    if (!(onnuri && (onnuri.digital || onnuri.paper))) unconfirmed.push({ name: '온누리상품권', url: ONNURI_STORES });
+    return { labels: labels, unconfirmed: unconfirmed.filter(function (u) { return u.url; }) };
+  }
+  data.shopPayments = function (shop) {
+    return data.loadPayments().then(function (p) { lastPayments = p; return computeShopPayments(p, shop); })
+      .catch(function () { return { labels: [], unconfirmed: [{ name: '온누리상품권', url: ONNURI_STORES }] }; });
+  };
+  data.shopPaymentsNow = function (shop) {
+    if (!lastPayments) return { labels: [], unconfirmed: [] };
+    return computeShopPayments(lastPayments, shop);
+  };
+  data.primePayments = function () {
+    return data.loadPayments().then(function (p) { lastPayments = p; return true; }).catch(function () { return false; });
+  };
+
+  /* 공공시설 예약·신청 정보 (검증된 공유누리 예약 URL 우선) */
+  var ESHARE_SEARCH = 'https://www.eshare.go.kr/UserPortal/adv/unifdSearch/UnifiedSearchMainView.do';
+  data.ESHARE_SEARCH = ESHARE_SEARCH;
+  function emailOf(text) { var m = String(text || '').match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i); return m ? m[0] : ''; }
+  data.bookingInfo = function (item) {
+    var f = (item && item.raw) || {};
+    return memo('eshare-booking', function () {
+      return fetchJSON('public-facilities/data/eshare-booking.json').then(function (d) { return (d && d.routes) || {}; }).catch(function () { return {}; });
+    }).then(function (routes) {
+      var verified = routes[item.id] || null;
+      var match = verified && verified.name === f.name && verified.address === f.address && /^[A-Z0-9]{9,18}$/.test(verified.resourceId || '') ? verified : null;
+      var method = String(f.booking || '');
+      var site = /^https?:\/\//i.test(String(f.website || '')) && !/eshare\.go\.kr/i.test(String(f.website || '')) ? String(f.website) : '';
+      var out = { url: '', portal: '', kind: '', steps: '', email: '', phone: U.cleanPhone(verified && verified.phone ? verified.phone : (f.phone || '')) };
+      out.email = emailOf(match && match.email) || emailOf(f.email) || emailOf(method);
+      if (match) {
+        out.url = 'https://www.eshare.go.kr/UserPortal/Upv/UprResrcFacl/index.do?rsrc_no=' + match.resourceId;
+        out.portal = '공유누리 간편예약';
+        out.kind = 'detail';
+        out.steps = '공식 확인을 거친 시설 예약 페이지예요. 접수 기간과 이용 조건을 확인한 뒤 신청하세요.';
+        return out;
+      }
+      if (site) {
+        out.url = site; out.portal = (f.operator || '운영 기관') + ' 홈페이지'; out.kind = 'site';
+        out.steps = '기관 공식 홈페이지예요. 예약 메뉴와 접수 기간은 시설 안내를 확인하세요.';
+        return out;
+      }
+      if (/공유누리/.test(method)) {
+        out.url = ESHARE_SEARCH; out.portal = '공유누리'; out.kind = 'search';
+        out.steps = '공개 자료에 공유누리 신청으로 적혀 있어요. 시설명과 지역으로 검색해 주세요.';
+        return out;
+      }
+      if (/인터넷|온라인|홈페이지|예약\s*(?:관리)?\s*시스템|모바일|카카오톡/.test(method)) {
+        out.url = ESHARE_SEARCH; out.portal = '공유누리'; out.kind = 'search';
+        out.steps = '시설별 신청 페이지는 아직 확인되지 않았어요. 공유누리는 등록 여부를 확인할 수 있는 검색 경로예요.';
+        return out;
+      }
+      return out;
+    });
   };
 })();
