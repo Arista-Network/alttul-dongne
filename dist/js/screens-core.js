@@ -516,7 +516,8 @@
       h('p', { text: '알림 발송에만 사용해요. 알림을 끄면 서버에서 지워집니다.' })));
     var manage = h('button', { type: 'button', class: 'btn-outline', text: '새 소식 알림 관리' });
     manage.addEventListener('click', function () { ctx.navigate('notify'); });
-    root.appendChild(h('div', { class: 'pad-bottom' }), manage);
+    root.appendChild(h('div', { class: 'pad-bottom' }));
+    root.appendChild(manage);
     root.appendChild(h('p', { class: 'note', text: '현재 위치 좌표는 기록에 남기지 않아요. 공공데이터포털·행정안전부·지방자치단체 등 공개 자료를 정리해 보여 드리는 민간 서비스입니다.' }));
     return root;
   };
@@ -529,7 +530,7 @@
       ui.row({ icon: 'settings', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } })));
     root.appendChild(ui.sectionHead('앱 정보'));
     var dl = h('dl', { class: 'kv' });
-    [['버전', '4.0'], ['제공', '개인이 운영하는 민간 서비스 (공공기관 비제휴)'], ['자료 출처', '공공데이터포털 공영주차장·공중화장실·공공시설개방·행사·강좌 정보, 행정안전부 착한가격업소·정부24 혜택, 한국에너지공단, 지방자치단체 공고'], ['지도', 'OpenStreetMap 기여자 (© OpenStreetMap contributors, ODbL)'], ['갱신', '자료마다 기준일이 달라 상세 화면에 기준일을 표시합니다']].forEach(function (r) {
+    [['버전', '4.1'], ['제공', '개인이 운영하는 민간 서비스 (공공기관 비제휴)'], ['자료 출처', '공공데이터포털 공영주차장·공중화장실·공공시설개방·행사·강좌 정보, 행정안전부 착한가격업소·정부24 혜택, 한국에너지공단, 지방자치단체 공고'], ['지도', 'OpenStreetMap 기여자 (© OpenStreetMap contributors, ODbL)'], ['갱신', '자료마다 기준일이 달라 상세 화면에 기준일을 표시합니다']].forEach(function (r) {
       dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', { text: r[1] }));
     });
     root.appendChild(dl);

@@ -1,4 +1,4 @@
-/* 동네콕 V4.1 — V4.1 추가 화면·기능 (정보 수정 요청 제외)
+/* 동네콕 V4.1 — V4.1 추가 화면·기능
    - 알림 상태 보강(새 소식 알림 화면·권한 안내·Android 관심 알림)
    - 개인화 복원: 관심 키워드, 내 조건(나의 상황), 혜택 변경 내역(NEW/변경), 홈 주제 설정(관심 소식 설정)
    - 주요 제도 매뉴얼 · 이용처 찾기(아이돌봄·문화누리·스포츠강좌 목록/지도)
@@ -350,7 +350,8 @@
       refreshAlerts(true);
       if (ctx.params && ctx.params.from === 'gov') app.back(); else app.switchTab('fav');
     });
-    root.appendChild(h('div', { class: 'pad-bottom' }), done);
+    root.appendChild(h('div', { class: 'pad-bottom' }));
+    root.appendChild(done);
     root.appendChild(note('저장한 조건은 이 기기에만 보관하고 서버로 보내지 않아요. 실제 신청 자격은 기관 안내로 확인해 주세요.'));
     return root;
   };
@@ -395,7 +396,8 @@
       if (snap.total) {
         var ack = h('button', { type: 'button', class: 'btn-primary', text: '모두 읽음' });
         ack.addEventListener('click', function () { acknowledgeAllAlerts().then(function (s) { paint(s); ui.toast('모두 확인했어요'); }); });
-        foot.appendChild(h('div', { class: 'pad-bottom' }), ack);
+        foot.appendChild(h('div', { class: 'pad-bottom' }));
+        foot.appendChild(ack);
       }
     }
     paint(snapshot());
@@ -553,7 +555,8 @@
       if (link) {
         var b = h('button', { type: 'button', class: 'btn-outline official-btn', text: link.label + ' ↗' });
         b.addEventListener('click', function () { ctx.navigate('external', { url: link.url, label: link.label }); });
-        foot.appendChild(h('div', { class: 'pad-bottom' }), b);
+        foot.appendChild(h('div', { class: 'pad-bottom' }));
+        foot.appendChild(b);
         foot.appendChild(note('공식 이용처 목록에서 최신 정보를 확인할 수 있어요.'));
       }
       return root;
@@ -595,7 +598,8 @@
       if (r.items.length > 10) {
         var more = h('button', { type: 'button', class: 'btn-outline', text: '목록에서 모두 보기' });
         more.addEventListener('click', function () { ctx.navigate('use', paramsOfUse(k, q)); });
-        list.appendChild(h('div', { class: 'pad-bottom' }), more);
+        list.appendChild(h('div', { class: 'pad-bottom' }));
+        list.appendChild(more);
       }
       if (!r.items.length) {
         var lb = h('button', { type: 'button', class: 'btn-outline', text: '목록으로' });
@@ -605,7 +609,8 @@
       if (link) {
         var b = h('button', { type: 'button', class: 'btn-outline official-btn', text: link.label + ' ↗' });
         b.addEventListener('click', function () { ctx.navigate('external', { url: link.url, label: link.label }); });
-        foot.appendChild(h('div', { class: 'pad-bottom' }), b);
+        foot.appendChild(h('div', { class: 'pad-bottom' }));
+        foot.appendChild(b);
       }
       return root;
     }).catch(function () {
@@ -646,7 +651,8 @@
       if (link) {
         var ob = h('button', { type: 'button', class: 'btn-outline official-btn', text: link.label + ' ↗' });
         ob.addEventListener('click', function () { ctx.navigate('external', { url: link.url, label: link.label }); });
-        root.appendChild(h('div', { class: 'pad-bottom' }), ob);
+        root.appendChild(h('div', { class: 'pad-bottom' }));
+        root.appendChild(ob);
       }
       root.appendChild(note('기관·매장 정보는 공개 자료 기준이에요. 방문 전 운영 시간과 가능 여부를 기관에 확인해 주세요.'));
       return root;
@@ -848,7 +854,8 @@
     root.appendChild(recBox);
     var allBtn = h('button', { type: 'button', class: 'btn-outline', text: '전체 일정 보기' });
     allBtn.addEventListener('click', function () { ctx.navigate('festival'); });
-    root.appendChild(h('div', { class: 'pad-bottom' }), allBtn);
+    root.appendChild(h('div', { class: 'pad-bottom' }));
+    root.appendChild(allBtn);
     eventRecommendations().then(function (recs) {
       if (!ctx.isCurrent()) return;
       if (!recs.length) { recBox.appendChild(ui.guide('지금 추천할 행사가 없어요. 전체 일정을 확인해 보세요.')); return; }
@@ -1136,7 +1143,14 @@
               var menus = ((it.raw && it.raw.menus) || []).slice(0, 3);
               var card = h('div', { class: 'compare-card' });
               card.appendChild(h('button', { type: 'button', class: 'compare-name', text: it.name, on: { click: function () { api.close(); app.push('shopdetail', { cat: 'shops', id: it.id }); } } }));
-              card.appendChild(h('div', { class: 'compare-price', text: low ? (low.name ? low.name + ' · ' : '') + U.won(low.price) : '가격 미상' }));
+              if (low) {
+                card.appendChild(h('div', { class: 'compare-price' },
+                  low.name ? h('span', { class: 'cp-name', text: low.name }) : null,
+                  low.name ? h('span', { class: 'cp-sep', text: '·' }) : null,
+                  h('span', { class: 'cp-val', text: U.won(low.price) })));
+              } else {
+                card.appendChild(h('div', { class: 'compare-price' }, h('span', { class: 'cp-val', text: '가격 미상' })));
+              }
               var ul = h('ul', { class: 'compare-menus' });
               menus.forEach(function (m) {
                 var p = Number(m && m.price);
@@ -1157,7 +1171,8 @@
             body.appendChild(ui.guide('결제 가능 여부는 방문 전에 매장에 확인하세요.'));
             var reset = h('button', { type: 'button', class: 'btn-outline', text: '다시 선택' });
             reset.addEventListener('click', function () { store.clearCompare(); api.commit(function () { app.refresh(); }); });
-            body.appendChild(h('div', { class: 'pad-bottom' }), reset);
+            body.appendChild(h('div', { class: 'pad-bottom' }));
+            body.appendChild(reset);
           }
         });
         ui._sheetName = 'compare';
@@ -1229,7 +1244,8 @@
         if (info.kind !== 'detail') {
           var sh = h('button', { type: 'button', class: 'btn-outline', text: '공유누리 간편예약' });
           sh.addEventListener('click', function () { ctx.navigate('external', { url: data.ESHARE_SEARCH, label: '공유누리 간편예약 검색' }); });
-          card.appendChild(h('div', { class: 'pad-bottom' }), sh);
+          card.appendChild(h('div', { class: 'pad-bottom' }));
+          card.appendChild(sh);
         }
         var pair = h('div', { class: 'btn-row' });
         if (info.phone) pair.appendChild(mkBtn('전화 문의', 'btn-outline', function () { ctx.navigate('phone', { tel: info.phone, name: item.name }); }));

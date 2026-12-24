@@ -22,7 +22,9 @@
     try { var raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch (e) { return fallback; }
   }
   function writeJSON(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { return false; }
+    if (key === K.favorites || key === K.keywords || key === K.conditions || key === K.seen || key === K.regions || key === K.district) scheduleBridgeSync();
+    return true;
   }
 
   /* ── 지역 ── */
@@ -60,6 +62,7 @@
       persistRegions();
       district = dist || '';
       try { if (district) localStorage.setItem(K.district, district); else localStorage.removeItem(K.district); } catch (e) {}
+      scheduleBridgeSync();
       NK.ui && NK.ui.syncHeader && NK.ui.syncHeader();
     },
     regionLabel: function () {
@@ -348,6 +351,98 @@
     var s = String(a) + String(b), x = 5381;
     for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) >>> 0;
     return x.toString(36);
+  }
+
+  /* ── Android 앱 브리지 (관심 혜택 알림 12시간 확인) ──
+     window.GonggongmoaBridge.syncFavorites(JSON) 로 즐겨찾기·관심 키워드·내 조건·확인 기록을 보낸다.
+     Android AlertChecker 는 favorites(kind gov24=benefitHash, support=supportHash)·keywords·
+     conditions(province/district/ageMin/ageMax/tagCodes)·seen 을 읽는다(1.1.18 app.js 의 syncBridgeState 와 같은 형식). */
+  var bridgeTimer = null, bridgeWaiting = false;
+  function androidBridge() {
+    var b = window.GonggongmoaBridge;
+    return b && typeof b.syncFavorites === 'function' ? b : null;
+  }
+  function bridgeFavorites() {
+    var out = [];
+    store.readFavorites().forEach(function (f) {
+      var id = String(f.id || '');
+      if (!id) return;
+      var isGov = f.source === 'gov24' || f.kind === 'gov24' || (!f.source && !f.kind);
+      var isSupport = !isGov && f.kind === 'support' && id.indexOf('support:') === 0;
+      var hash = '';
+      if (isGov) hash = f.h || '';
+      else if (isSupport) hash = f.hs || f.hash || '';
+      /* 기준 해시가 없는 항목은 보내지 않는다 — Android 가 '변경'으로 오탐하지 않게 */
+      if ((isGov || isSupport) && !hash) return;
+      out.push({ id: id, kind: isGov ? 'gov24' : (isSupport ? 'support' : 'place'), name: f.name || '', hash: hash, modified: f.modified || '' });
+    });
+    return out;
+  }
+  function bridgePayload() {
+    var cond = store.readConditions();
+    var band = null;
+    if (cond.band) {
+      store.COND_BANDS.forEach(function (b) { if (b[0] === cond.band) band = b; });
+    }
+    var codes = [];
+    cond.tags.forEach(function (key) {
+      store.COND_TAGS.forEach(function (t) {
+        if (t.key !== key) return;
+        (t.codes || []).forEach(function (c) { if (codes.indexOf(c) < 0) codes.push(c); });
+      });
+    });
+    var seen = store.readLegacySeen();
+    var seenGov = seen && Array.isArray(seen.gov24) ? seen.gov24.slice(-2000) : [];
+    return {
+      version: 1,
+      favorites: bridgeFavorites(),
+      keywords: store.readKeywords(),
+      conditions: {
+        province: store.region || '',
+        district: store.district || '',
+        ageMin: band ? band[2] : null,
+        ageMax: band ? band[3] : null,
+        tags: cond.tags.slice(),
+        tagCodes: codes
+      },
+      seen: seenGov,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  function sendBridge() {
+    var b = androidBridge();
+    if (!b) return false;
+    try { b.syncFavorites(JSON.stringify(bridgePayload())); return true; } catch (e) { return false; }
+  }
+  function missingBenefitHash() {
+    return store.readFavorites().some(function (f) {
+      var isGov = f.source === 'gov24' || f.kind === 'gov24' || (!f.source && !f.kind);
+      return isGov && !f.h;
+    });
+  }
+  function flushBridge() {
+    var b = androidBridge();
+    if (!b) return false;
+    if (missingBenefitHash() && NK.alerts && NK.alerts.ensure && !bridgeWaiting) {
+      /* V4.0 에서 저장된 즐겨찾기는 기준 해시(h)가 없어 먼저 해시를 채운 뒤 보낸다 */
+      bridgeWaiting = true;
+      NK.alerts.ensure(true).then(function () { bridgeWaiting = false; sendBridge(); })
+        .catch(function () { bridgeWaiting = false; sendBridge(); });
+      return true;
+    }
+    if (bridgeWaiting && missingBenefitHash()) return false;
+    return sendBridge();
+  }
+  function scheduleBridgeSync() {
+    if (!androidBridge()) return;
+    if (bridgeTimer) clearTimeout(bridgeTimer);
+    bridgeTimer = setTimeout(function () { bridgeTimer = null; flushBridge(); }, 80);
+  }
+  store.bridgePayload = bridgePayload;
+  store.syncAndroidBridge = function () { return flushBridge(); };
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('load', function () { setTimeout(function () { flushBridge(); }, 500); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleBridgeSync(); });
   }
 
   function applyFont(f) {

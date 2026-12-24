@@ -222,7 +222,8 @@
     if (m === 'savefail' || m === 'unfreezefail') {
       var retry = h('button', { type: 'button', class: 'btn-primary', text: '다시 시도' });
       retry.addEventListener('click', function () { toggle(); });
-      root.appendChild(h('div', { class: 'pad-bottom' }), retry);
+      root.appendChild(h('div', { class: 'pad-bottom' }));
+      root.appendChild(retry);
       root.appendChild(h('div', { class: 'pad-bottom' }));
     }
     root.appendChild(h('h3', { class: 'sec-title', text: '알림을 켜면' }));
@@ -241,48 +242,94 @@
   var notifyBound = false;
   function onChange(fn) { listeners.push(fn); }
 
+  /* Android 앱 브리지의 알림 권한 상태 읽기 (브리지가 없으면 null) */
+  function androidBridge() {
+    var b = window.GonggongmoaBridge;
+    return b && typeof b.syncFavorites === 'function' ? b : null;
+  }
+  function androidNotifyState() {
+    var b = androidBridge();
+    if (!b) return null;
+    var canOpen = typeof b.openNotificationSettings === 'function';
+    if (typeof b.notificationsAllowed !== 'function') return { known: false, allowed: false, canOpen: canOpen };
+    var allowed = false;
+    try { allowed = Boolean(b.notificationsAllowed()); } catch (e) { allowed = false; }
+    return { known: true, allowed: allowed, canOpen: canOpen };
+  }
+  function openAndroidSettings() {
+    var b = androidBridge();
+    if (b && typeof b.openNotificationSettings === 'function') {
+      try { b.openNotificationSettings(); return true; } catch (e) {}
+    }
+    return false;
+  }
+  var focusRerender = null;
+
   /* 37: 알림 허용 방법 */
   NK.screens.permissionguide = function (ctx) {
     ctx.chrome({ title: '알림 허용 방법' });
     var root = h('div');
+    var st = androidNotifyState();
     root.appendChild(h('div', { class: 'hero-card' },
       h('div', { class: 'hero-ic' }, icon('settings')),
       h('h2', { text: '알림 허용 방법' }),
       h('p', { text: '사용하는 환경에 맞춰 확인한 뒤 동네콕으로 돌아오세요.' })));
-    root.appendChild(h('div', { class: 'card-box' },
+    var box = h('div', { class: 'card-box' },
       h('h3', { text: '브라우저' }),
       h('p', { text: '주소창의 사이트 정보에서 알림을 허용하고 페이지를 다시 열어 주세요.' }),
       h('h3', { text: '아이폰' }),
       h('p', { text: '공유 → 홈 화면에 추가 후 아이콘을 열어 알림을 켜세요.' }),
       h('h3', { text: 'Android 앱' }),
-      h('p', { text: '기기 설정 → 앱 → 동네콕 → 알림을 확인하세요.' })));
+      h('p', { text: '기기 설정 → 앱 → 동네콕 → 알림을 확인하세요.' }));
+    if (st) {
+      box.appendChild(h('p', { class: 'note', text: st.known
+        ? ('지금 이 기기의 알림 권한: ' + (st.allowed ? '허용됨' : '차단됨 — 기기 설정에서 동네콕 알림을 허용해 주세요.'))
+        : '앱의 알림 권한 상태는 기기 설정 → 앱 → 동네콕 → 알림에서 확인하세요.' }));
+      if (st.canOpen) {
+        var openBtn = h('button', { type: 'button', class: 'btn-primary', text: '기기 알림 설정 열기' });
+        openBtn.addEventListener('click', function () {
+          if (!openAndroidSettings()) ui.toast('기기 설정에서 앱 → 동네콕 → 알림을 열어 주세요');
+        });
+        box.appendChild(h('div', { class: 'pad-bottom' }));
+        box.appendChild(openBtn);
+      }
+    }
+    root.appendChild(box);
     var again = h('button', { type: 'button', class: 'btn-outline', text: '권한 상태 다시 확인' });
     again.addEventListener('click', function () {
+      if (st) { ctx.replace('permissionguide', {}); return; }
       refresh().then(function () { ctx.replace('notify', {}); });
     });
-    root.appendChild(h('div', { class: 'pad-bottom' }), again);
+    root.appendChild(h('div', { class: 'pad-bottom' }));
+    root.appendChild(again);
+    if (st) focusRerender = function () { if (ctx.isCurrent()) ctx.replace('permissionguide', {}); else focusRerender = null; };
     return root;
   };
 
   /* 36: Android 관심 혜택 알림 (브리지 존재 시 앱 연동 안내, 미연결 시 웹 안내) */
-  function androidBridge() {
-    var b = window.GonggongmoaBridge;
-    return b && typeof b.syncFavorites === 'function' ? b : null;
-  }
   NK.screens.androidnotify = function (ctx) {
     ctx.chrome({ title: '관심 혜택 알림' });
     var root = h('div');
     var bridge = androidBridge();
     if (bridge) {
+      var st = androidNotifyState();
       root.appendChild(h('div', { class: 'hero-card' },
         h('div', { class: 'hero-ic' }, icon('bell')),
         h('h2', { text: '관심 혜택 알림' }),
         h('p', { text: '이 Android 기기에서 저장한 혜택과 관심 조건의 변경을 주기적으로 확인해요.' })));
       root.appendChild(ui.guide('약 12시간마다 확인해요. 절전이나 네트워크 상태에 따라 늦어질 수 있어요. 알림 설정은 기기 설정 → 앱 → 동네콕 → 알림에서 바꿀 수 있어요.'));
+      var statusSub = st && st.known
+        ? (st.allowed ? '허용됨 · 약 12시간마다 변경을 확인해 알려드려요' : '차단됨 · 기기 설정에서 알림을 허용해 주세요')
+        : '알림 허용 방법 보기';
       root.appendChild(h('div', { class: 'rows' },
+        ui.row({ icon: 'bell', title: '알림 권한 상태', sub: statusSub, onClick: function () {
+          if (st && st.canOpen) { if (!openAndroidSettings()) ctx.navigate('permissionguide'); }
+          else ctx.navigate('permissionguide');
+        } }),
         ui.row({ icon: 'heart', title: '확인할 조건 관리', sub: '내 조건과 관심 키워드', onClick: function () { ctx.navigate('conditions'); } }),
         ui.row({ icon: 'settings', title: '앱 알림 권한', sub: '알림 허용 방법 보기', onClick: function () { ctx.navigate('permissionguide'); } })));
       root.appendChild(h('p', { class: 'note', text: '민감한 조건은 알림 발송 서버로 보내지 않고 기기 안에서만 확인해요. 잠금 화면에는 개인 조건을 표시하지 않아요.' }));
+      focusRerender = function () { if (ctx.isCurrent()) ctx.replace('androidnotify', {}); else focusRerender = null; };
     } else {
       root.appendChild(h('div', { class: 'hero-card' },
         h('div', { class: 'hero-ic' }, icon('bell')),
@@ -298,7 +345,10 @@
     return root;
   };
 
-  window.addEventListener('focus', function () { if (!state.busy) refresh(); });
+  window.addEventListener('focus', function () {
+    if (!state.busy) refresh();
+    if (focusRerender) { try { focusRerender(); } catch (e) {} }
+  });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !state.busy) refresh(); });
 
   NK.push = {
