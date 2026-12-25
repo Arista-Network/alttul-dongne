@@ -435,3 +435,45 @@ html[data-night="1"] .push-detail { color: #ffc47a; }
 @media (min-width: 1024px) {
   .compare-bar { position: static; }
 }
+
+/* ══ V4.1 시안 컴포넌트 (v4-6) ══ */
+.seg.track { background: var(--chip-bg); border-radius: 14px; padding: 4px; gap: 4px; }
+.seg.track button { border: 0; background: transparent; border-radius: 11px; }
+.seg.track button[aria-selected="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 2px 5px rgba(18, 50, 50, .16); }
+.v41-card { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); padding: 14px 14px 12px; margin: 0 0 12px; display: grid; gap: 6px; }
+.v41-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v41-line .v41-name, .v41-line h2 { flex: 1; min-width: 0; }
+.v41-name { font-size: 1.06rem; font-weight: 800; line-height: 1.3; }
+h2.v41-name { margin: 2px 0 4px; letter-spacing: -.04em; }
+.v41-sub { margin: 0; color: var(--sub); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.v41-text { margin: 2px 0 8px; color: var(--sub); font-size: .92rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.v41-strong { font-size: .95rem; font-weight: 800; }
+.v41-pill-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0; }
+.v41-list { display: grid; }
+.v41-head { margin-top: 4px; }
+.v41-head .sec-title { margin: 0; }
+.save-icon { width: 44px; height: 44px; min-height: 44px; display: grid; place-items: center; color: var(--sub); flex: none; border-radius: 12px; }
+.save-icon.on { color: var(--danger); }
+.save-icon svg { width: 24px; height: 24px; }
+.save-icon.on svg { fill: currentColor; }
+.home-map-btn { width: 100%; }
+.topic-chips { margin: 10px 0 12px; }
+.topic-chips button { background: var(--chip-bg); border-color: transparent; border-radius: 22px; padding: 8px 14px; min-height: 48px; font-size: .92rem; font-weight: 700; }
+.topic-chips button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.kw-chips button { background: var(--chip-bg); border-color: transparent; border-radius: 22px; padding: 8px 14px; min-height: 48px; font-size: .92rem; font-weight: 700; }
+.add-link { min-width: 64px; justify-content: center; }
+.use-search-link { min-width: 64px; justify-content: center; }
+.pill-tag.warn { background: #fff1dc; color: #a34008; }
+html[data-night="1"] .pill-tag.warn { background: #3c2f1c; color: #ffc47a; }
+.gov-card .row.gov-row { border-bottom: 0; padding: 4px 0 2px; min-height: 48px; }
+.gov-card .row.gov-row .row-ic { display: none; }
+.v41-card .btn-row { margin: 4px 0 0; }
+.v41-card .btn-row .btn-outline, .v41-card .btn-row .btn-primary { min-height: 48px; font-size: .93rem; }
+.shop-card .shop-name { flex: 1; text-align: left; min-height: 40px; }
+.shop-actions { margin-top: 4px; }
+.alert-item .row-ic { width: 39px; height: 39px; border-radius: 12px; background: var(--soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.alert-item .row-ic svg { width: 21px; height: 21px; }
+.btn-outline { width: 100%; }
+.v41-pair { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+.v41-pair .row { border-bottom: 0; flex: 1; min-width: 0; }
+.v41-pair .fav-star { border: 0; background: transparent; }

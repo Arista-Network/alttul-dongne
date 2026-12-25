@@ -72,8 +72,8 @@
     }
     return head;
   };
-  ui.seg = function (items, active, onPick, label) {
-    var wrap = h('div', { class: 'seg' + (items.length === 2 ? ' two' : ''), role: 'tablist', 'aria-label': label || '보기 선택' });
+  ui.seg = function (items, active, onPick, label, opts) {
+    var wrap = h('div', { class: 'seg' + (items.length === 2 ? ' two' : '') + (opts && opts.track ? ' track' : ''), role: 'tablist', 'aria-label': label || '보기 선택' });
     items.forEach(function (it) {
       var key = typeof it === 'string' ? it : it.key, text = typeof it === 'string' ? it : it.label;
       var b = h('button', { type: 'button', role: 'tab', text: text, attrs: { 'aria-selected': String(key === active), 'aria-pressed': String(key === active) } });

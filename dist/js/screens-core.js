@@ -52,9 +52,9 @@
     var parts = [];
     if (alerts.freshCount) parts.push('새 혜택 ' + alerts.freshCount + '건');
     if (alerts.changedCount) parts.push('변경 ' + alerts.changedCount + '건');
-    var b = h('button', { type: 'button', class: 'alert-banner', aria: { label: parts.join(' · ') + ' · 혜택 변경 내역 보기' } },
+    var b = h('button', { type: 'button', class: 'alert-banner', aria: { label: parts.join(' · ') + ' · 관심 조건과 저장한 혜택 기준 · 혜택 변경 내역 보기' } },
       h('span', { class: 'alert-ic' }, icon('bell')),
-      h('span', { class: 'alert-main' }, h('strong', { text: '새 혜택·변경 알림' }), h('span', { text: parts.join(' · ') + ' · 관심 조건과 저장한 혜택 기준' })),
+      h('span', { class: 'alert-main' }, h('strong', { text: parts.join(' · ') }), h('span', { text: '관심 조건과 저장한 혜택 기준' })),
       icon('arrow', 'chev'));
     b.addEventListener('click', function () { app.push('benefitalerts', {}); });
     return b;
@@ -67,44 +67,32 @@
     ctx.chrome({ brand: true, title: '동네콕', back: folded ? stackHasParent(ctx) : false });
     var root = h('div');
     root.appendChild(homeRegionCard(ctx));
-    var layout = h('div', { class: 'home-layout' });
-    var main = h('div', { class: 'home-main' });
-    var side = h('div', { class: 'home-side' });
-    layout.appendChild(main); layout.appendChild(side); root.appendChild(layout);
-
+    /* V4.1 09 홈: 지역 카드 → 알림 배너 → 여섯 타일 → 주변 지도 보기 → 관심 소식 → 마감 임박 혜택 */
     var bannerHost = h('div', { class: 'home-banner-host' });
-    main.appendChild(bannerHost);
-    var searchBtn = h('button', { type: 'button', class: 'search-pill', aria: { label: '장소나 시설 검색' } }, icon('search'), h('span', { text: '장소나 시설 검색' }));
-    searchBtn.addEventListener('click', function () { ctx.navigate('search'); });
-    main.appendChild(searchBtn);
+    root.appendChild(bannerHost);
 
     var cats = store.readHome().categories;
     var grid = h('div', { class: 'cat-grid', role: 'group', 'aria-label': '바로가기 여섯 개' });
     cats.forEach(function (key) {
       var c = ui.CATS[key] || ui.CATS.parking;
       var b = h('button', { type: 'button', class: 'cat-card', aria: { label: c.label } }, h('span', { class: 'art' }, ui.art(key)), h('span', { class: 'cat-label', text: c.label }));
-      b.addEventListener('click', function () { ctx.navigate(c.route, key === 'events' ? {} : {}); });
+      b.addEventListener('click', function () { ctx.navigate(c.route, {}); });
       grid.appendChild(b);
     });
-    main.appendChild(grid);
+    root.appendChild(grid);
 
-    if (!folded && store.readMapExpanded()) {
-      var mapBtn = h('button', { type: 'button', class: 'map-preview', aria: { label: '주변 지도 보기' } });
-      NK.cityMapPreview(mapBtn, { label: '주변 지도 보기', seed: 1 });
-      mapBtn.addEventListener('click', function () { ctx.navigate('map'); });
-      main.appendChild(mapBtn);
-    } else {
+    if (folded || !store.readMapExpanded()) {
       var bar = h('button', { type: 'button', class: 'map-folded-bar' }, h('span', { class: 'row-ic' }, icon('pin')), h('span', { class: 'grow', text: '지도 펼치기' }), icon('arrow', 'chev'));
       bar.addEventListener('click', function () { store.saveMapExpanded(true); if (folded) app.replace('home', {}); else app.refresh(); });
-      main.appendChild(bar);
+      root.appendChild(bar);
+    } else {
+      var mapBtn = h('button', { type: 'button', class: 'btn-outline home-map-btn', text: '주변 지도 보기' });
+      mapBtn.addEventListener('click', function () { ctx.navigate('map'); });
+      root.appendChild(mapBtn);
     }
 
-    var actions = h('div', { class: 'home-actions' },
-      mkBtn('홈 편집', 'btn-outline', function () { ctx.navigate('edit'); }),
-      mkBtn('더 보기', 'btn-outline', function () { ctx.navigate('lower'); }));
-    side.appendChild(actions);
     var newsBox = h('div');
-    side.insertBefore ? side.insertBefore(newsBox, actions) : side.appendChild(newsBox);
+    root.appendChild(newsBox);
 
     var docs = store.readNews();
     var newsPromise = docs.show ? data.newsItems() : Promise.resolve([]);
@@ -112,15 +100,17 @@
     return Promise.all([newsPromise, alertPromise]).then(function (arr) {
       var news = arr[0] || [], alerts = arr[1];
       if (alerts && alerts.total) bannerHost.appendChild(alertsBanner(alerts));
-      if (!docs.show || !news.length) return root;
-      var wrap = h('div');
-      var head = ui.sectionHead('관심 소식', '주제 설정', function () { openPrefs(ctx); });
-      head.querySelector('.link').setAttribute('aria-label', '관심 소식 설정');
-      wrap.appendChild(head);
-      var list = h('div', { class: 'home-news' });
-      news.slice(0, 2).forEach(function (entry) { list.appendChild(newsRow(entry, ctx)); });
-      wrap.appendChild(list);
-      newsBox.appendChild(wrap);
+      if (docs.show && news.length) {
+        var wrap = h('div');
+        var head = ui.sectionHead('관심 소식', '주제 설정', function () { openPrefs(ctx); });
+        head.querySelector('.link').setAttribute('aria-label', '관심 소식 설정');
+        wrap.appendChild(head);
+        var list = h('div', { class: 'home-news' });
+        news.slice(0, 2).forEach(function (entry) { list.appendChild(newsRow(entry, ctx)); });
+        wrap.appendChild(list);
+        newsBox.appendChild(wrap);
+      }
+      newsBox.appendChild(h('div', { class: 'rows' }, ui.row({ icon: 'time', title: '마감 임박 혜택', onClick: function () { ctx.navigate('gov', { match: 'urgent' }); } })));
       return root;
     }).catch(function () { return root; });
   }
@@ -188,7 +178,7 @@
     root.appendChild(listBox);
     root.appendChild(h('div', { class: 'btn-row single' }, mkBtn('관심 소식 설정', 'btn-outline', function () { openPrefs(ctx); }, 'settings')));
     return data.newsItems().then(function (news) {
-      var rows = filter === 'all' ? news : news.filter(function (n) { return n.topic === filter; });
+      var rows = filter === 'all' ? news : news.filter(function (n) { return filter === 'events' ? (n.topic === 'events' || n.topic === 'classes') : n.topic === filter; });
       if (!rows.length) {
         root.insertBefore(ui.state({ icon: 'bell', title: '표시할 소식이 없어요', desc: '관심 소식 주제를 바꾸거나 지역을 넓혀 보세요.', actions: [{ label: '설정 열기', primary: true, onClick: function () { openPrefs(ctx); } }] }), listBox.nextSibling);
         return root;
@@ -204,8 +194,8 @@
     var root = h('div', { class: 'rows' });
     var defs = [
       ['layers', '전체 카테고리', function () { ctx.navigate('all'); }],
-      ['pin', '바로 찾기', function () { ctx.navigate('lower'); }],
-      ['pin', '물품 대여', function () { ctx.navigate('rental'); }],
+      ['pin', '바로 찾기', function () { ctx.navigate('free'); }],
+      ['pin', '물품 대여', function () { ctx.navigate('rentalhome'); }],
       ['pin', '지역 변경', function () { ctx.navigate('region'); }],
       ['pin', '내 위치 새로고침', function () { ctx.navigate('loc'); }],
       ['pen', '홈 편집', function () { ctx.navigate('edit'); }],
@@ -450,18 +440,18 @@
   S.settings = function (ctx) {
     ctx.chrome({ title: '설정', right: 'home' });
     var root = h('div', { class: 'rows' });
-    root.appendChild(ui.row({ icon: 'type', title: '글자 크기', sub: { normal: '보통 15', large: '크게 17.5', huge: '아주 크게 20' }[store.readFont()], onClick: function () { ctx.navigate('font'); } }));
-    root.appendChild(ui.row({ icon: 'settings', title: '화면 테마', sub: { system: '기기 설정 따르기', light: '밝게', dark: '어둡게' }[store.readThemeMode()], onClick: function () { ctx.navigate('theme'); } }));
+    root.appendChild(ui.row({ icon: 'type', title: '글자 크기', sub: { normal: '보통', large: '크게', huge: '아주 크게' }[store.readFont()], onClick: function () { ctx.navigate('font'); } }));
+    root.appendChild(ui.row({ icon: 'settings', title: '화면 테마', sub: { system: '기기 설정', light: '밝게', dark: '어둡게' }[store.readThemeMode()], onClick: function () { ctx.navigate('theme'); } }));
     var vib = store.readVibrate();
-    var vibRow = ui.checkRow({ icon: 'pin', title: '진동 피드백', kind: 'switch', checked: vib, role: 'switch', onClick: function () {
+    var vibRow = ui.checkRow({ icon: 'phone', title: '진동 피드백', sub: vib ? '켜짐' : '꺼짐', kind: 'switch', checked: vib, role: 'switch', onClick: function () {
       var next = !store.readVibrate(); store.saveVibrate(next); app.refresh(); if (next) store.vibrate(12);
     } });
     root.appendChild(vibRow);
-    if (NK.push && NK.push.row) root.appendChild(NK.push.row({ onGuide: function () { ctx.navigate('permissionguide'); } }));
-    root.appendChild(ui.row({ icon: 'pin', title: '도움말', onClick: function () { ctx.navigate('help'); } }));
-    root.appendChild(ui.row({ icon: 'pin', title: '개인정보와 권한', onClick: function () { ctx.navigate('privacy'); } }));
-    root.appendChild(ui.row({ icon: 'pin', title: '앱 정보', onClick: function () { ctx.navigate('about'); } }));
-    root.appendChild(h('p', { class: 'note', text: '진동은 기기 설정과 사용자 동의를 함께 따릅니다. 웹에서는 브라우저가 지원할 때만 동작해요.' }));
+    if (NK.push && NK.push.row) root.appendChild(NK.push.row({ onGuide: function () { ctx.navigate('notify'); } }));
+    root.appendChild(ui.row({ icon: 'list', title: '도움말', onClick: function () { ctx.navigate('help'); } }));
+    root.appendChild(ui.row({ icon: 'stack', title: '개인정보와 권한', onClick: function () { ctx.navigate('privacy'); } }));
+    root.appendChild(ui.row({ icon: 'more', title: '앱 정보', onClick: function () { ctx.navigate('about'); } }));
+    root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
     return root;
   };
   function pickScreen(ctx, title, options, currentKey, choose) {
@@ -500,24 +490,25 @@
   };
   S.privacy = function (ctx) {
     var root = h('div');
-    root.appendChild(ui.guide('필요한 기능을 사용할 때만 권한을 요청해요. 동네콕은 로그인 없이 쓰는 기기 저장 방식이에요.'));
+    root.appendChild(ui.guide('필요한 기능을 사용할 때만 권한을 요청해요.'));
     root.appendChild(h('div', { class: 'rows' },
-      ui.row({ icon: 'pin', title: '권한 관리', sub: '위치 · 알림 권한 허용 방법', onClick: function () { ctx.navigate('permissionguide'); } }),
-      ui.row({ icon: 'settings', title: '개인정보 처리방침', sub: '운영 사이트의 처리방침 문서', onClick: function () { ctx.navigate('external', { url: 'https://gonggongmoa-kr.pages.dev/privacy.html', label: '개인정보 처리방침' }); } })));
+      ui.row({ icon: 'settings', title: '권한 관리', onClick: function () { ctx.navigate('permissionguide'); } }),
+      ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('external', { url: 'https://gonggongmoa-kr.pages.dev/privacy.html', label: '개인정보 처리방침' }); } })));
     root.appendChild(h('h3', { class: 'sec-title', text: '이 기기에 저장되는 정보' }));
     root.appendChild(h('div', { class: 'card-box' },
       h('strong', { text: '최근 검색어 · 선택 지역' }),
       h('p', { text: '검색과 지역 선택을 이어갈 때 사용해요.' }),
-      h('strong', { text: '관심 목록 · 내 조건 · 관심 키워드 · 진동 설정' }),
+      h('strong', { text: '관심 목록 · 내 조건 · 진동 설정' }),
       h('p', { text: '직접 선택한 맞춤 정보와 사용 환경이에요.' })));
     root.appendChild(h('h3', { class: 'sec-title', text: '알림 서버에 저장되는 정보' }));
-    root.appendChild(h('div', { class: 'card-box' },
+    var serverCard = h('div', { class: 'card-box' },
       h('strong', { text: '웹 푸시 구독 주소' }),
-      h('p', { text: '알림 발송에만 사용해요. 알림을 끄면 서버에서 지워집니다.' })));
+      h('p', { text: '알림 발송에 사용해요. 알림을 끄면 서버에서 삭제돼요.' }));
     var manage = h('button', { type: 'button', class: 'btn-outline', text: '새 소식 알림 관리' });
     manage.addEventListener('click', function () { ctx.navigate('notify'); });
-    root.appendChild(h('div', { class: 'pad-bottom' }));
-    root.appendChild(manage);
+    serverCard.appendChild(h('div', { class: 'pad-bottom' }));
+    serverCard.appendChild(manage);
+    root.appendChild(serverCard);
     root.appendChild(h('p', { class: 'note', text: '현재 위치 좌표는 기록에 남기지 않아요. 공공데이터포털·행정안전부·지방자치단체 등 공개 자료를 정리해 보여 드리는 민간 서비스입니다.' }));
     return root;
   };
@@ -561,8 +552,16 @@
     root.appendChild(h('div', { class: 'prose', text: label + '\n' + url }));
     var go = h('button', { type: 'button', class: 'btn-primary', text: '계속하기' });
     go.addEventListener('click', function () {
-      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
-      ui.toast('새 창에서 열었어요. 돌아오면 원래 화면을 유지해요');
+      var bridge = window.GonggongmoaBridge;
+      var inApp = bridge && typeof bridge.syncFavorites === 'function';
+      if (inApp) {
+        /* Android WebView: window.open(_blank)은 onCreateWindow가 없어 무반응 → 같은 창 이동으로 WebViewClient.shouldOverrideUrlLoading 이 외부 앱/브라우저로 넘긴다 */
+        try { window.location.href = url; } catch (e) {}
+        ui.toast('외부 앱에서 열었어요. 돌아오면 원래 화면을 유지해요');
+      } else {
+        try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+        ui.toast('새 창에서 열었어요. 돌아오면 원래 화면을 유지해요');
+      }
     });
     root.appendChild(h('div', { class: 'pad-bottom' }));
     root.appendChild(go);

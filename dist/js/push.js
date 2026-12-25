@@ -10,7 +10,7 @@
   var PUSH_HUB = 'https://push-hub.joowoopyung.workers.dev';
   var VAPID_PUBLIC_KEY = 'BB6V9Z7DsZPmKhfW1CUEvcmecF-GL3RLlzj5dG4Zcgkq3n4A_CGgqaSjC0Dua6RCgeFvm-3kkZMUuPZeq7WyIA8';
   var APP = 'dongnekok';
-  var state = { mode: 'unknown', busy: false, pendingEndpoint: '' };
+  var state = { mode: 'unknown', busy: false, busyAction: 'connect', pendingEndpoint: '' };
   var rows = [];
   var pending = null;
   var listeners = [];
@@ -32,15 +32,16 @@
     return state.mode;
   }
   var TEXT = {
-    unknown: '확인 중…',
-    busy: '처리 중…',
+    unknown: '확인 중',
+    busy: '연결 중',
     unsupported: '이 환경에서는 지원하지 않아요',
     denied: '권한 차단 · 허용 방법 보기',
-    off: '꺼짐 · 새 소식이 올라오면 알려드려요',
-    on: '켜짐 · 새 소식이 올라오면 알려드려요',
+    off: '꺼짐',
+    on: '켜짐',
     savefail: '저장 실패 · 다시 시도',
     unfreezefail: '해제 실패 · 다시 시도'
   };
+  function statusText(m) { return m === 'busy' ? (state.busyAction === 'disconnect' ? '해제 중' : '연결 중') : (TEXT[m] || TEXT.off); }
   function isOnLike(m) { return m === 'on' || m === 'unfreezefail'; }
   function isBlocked(m) { return m === 'denied' || m === 'unsupported'; }
 
@@ -50,7 +51,7 @@
     rows = rows.filter(function (r) { return r.btn && r.btn.isConnected; });
     var m = mode(), on = isOnLike(m), blocked = isBlocked(m), fail = (m === 'savefail' || m === 'unfreezefail');
     rows.forEach(function (r) {
-      r.subEl.textContent = TEXT[m] || TEXT.off;
+      r.subEl.textContent = statusText(m);
       r.btn.setAttribute('aria-checked', String(m === 'on'));
       r.btn.setAttribute('aria-pressed', String(on));
       r.btn.setAttribute('data-state', m);
@@ -68,7 +69,7 @@
   function row(opts) {
     opts = opts || {};
     var m = mode();
-    var subEl = h('span', { class: 'row-sub', text: TEXT[m] || TEXT.off });
+    var subEl = h('span', { class: 'row-sub', text: statusText(m) });
     var swEl = h('span', { class: 'switch' + (isOnLike(m) ? ' on' : ''), attrs: { 'aria-hidden': 'true' } });
     var detailEl = h('span', { class: 'row-sub push-detail', text: '' });
     var main = h('span', { class: 'row-main' },
@@ -120,7 +121,7 @@
 
   function enable() {
     if (state.busy) return Promise.resolve();
-    state.busy = true; syncRows();
+    state.busy = true; state.busyAction = 'connect'; syncRows(); emit();
     var sub = null, ok = false;
     return Notification.requestPermission().then(function (perm) {
       if (perm !== 'granted') {
@@ -164,7 +165,7 @@
 
   function disable() {
     if (state.busy) return Promise.resolve();
-    state.busy = true; syncRows();
+    state.busy = true; state.busyAction = 'disconnect'; syncRows(); emit();
     var ok = true, endpoint = state.pendingEndpoint || '';
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription();
@@ -209,29 +210,36 @@
     ctx.chrome({ title: '새 소식 알림' });
     var m = mode();
     var root = h('div');
-    var title = { off: '새 소식을 받아볼까요?', on: '알림이 켜졌어요', denied: '알림 권한이 꺼져 있어요', unsupported: '이 환경은 알림을 지원하지 않아요', savefail: '알림을 켜지 못했어요', unfreezefail: '알림을 끄지 못했어요', busy: '알림 상태를 바꾸고 있어요', unknown: '알림 상태를 확인하고 있어요' }[m] || '새 소식 알림';
+    var busyKind = m === 'busy' ? (state.busyAction === 'disconnect' ? 'unsub' : 'connect') : '';
+    var title = busyKind === 'unsub' ? '알림을 해제하고 있어요' : (busyKind === 'connect' ? '알림을 연결하고 있어요' : ({
+      off: '새 소식을 받아볼까요?', on: '알림이 켜졌어요', denied: '알림 권한이 꺼져 있어요',
+      unsupported: '이 환경은 알림을 지원하지 않아요', savefail: '알림을 켜지 못했어요',
+      unfreezefail: '알림을 끄지 못했어요'
+    }[m] || '새 소식 알림'));
     var desc = isBlocked(m)
       ? (m === 'denied' ? '브라우저의 사이트 설정에서 알림을 허용해 주세요.' : '지원하는 브라우저에서 동네콕을 열어 주세요.')
-      : (m === 'savefail' || m === 'unfreezefail' ? '연결 상태를 확인한 뒤 다시 시도해 주세요.' : '새 행사·강좌와 지원사업이 등록되면 이 브라우저로 알려드려요.');
+      : ((m === 'savefail' || m === 'unfreezefail') ? '연결 상태를 확인한 뒤 다시 시도해 주세요.' : '새 행사·강좌와 지원사업이 등록되면 이 브라우저로 알려드려요.');
     root.appendChild(hero(title, desc, isBlocked(m) || m === 'savefail' || m === 'unfreezefail'));
     if (isBlocked(m)) {
-      root.appendChild(ui.row({ icon: 'settings', title: '설정 방법 보기', sub: '브라우저·아이폰·Android 앱별 안내', onClick: function () { ctx.navigate('permissionguide'); } }));
+      var guideBtn = h('button', { type: 'button', class: 'btn-outline', text: '설정 방법 보기' });
+      guideBtn.addEventListener('click', function () { ctx.navigate('permissionguide'); });
+      root.appendChild(guideBtn);
+    } else if (m === 'busy') {
+      root.appendChild(ui.guide((busyKind === 'unsub' ? '해제 중' : '연결 중') + '… 잠시만 기다려 주세요.'));
     } else {
       root.appendChild(row({ onGuide: function () { ctx.navigate('permissionguide'); } }));
     }
     if (m === 'savefail' || m === 'unfreezefail') {
       var retry = h('button', { type: 'button', class: 'btn-primary', text: '다시 시도' });
       retry.addEventListener('click', function () { toggle(); });
-      root.appendChild(h('div', { class: 'pad-bottom' }));
       root.appendChild(retry);
-      root.appendChild(h('div', { class: 'pad-bottom' }));
     }
     root.appendChild(h('h3', { class: 'sec-title', text: '알림을 켜면' }));
-    root.appendChild(h('p', { class: 'note', text: '브라우저가 만든 구독 주소만 발송 서버에 저장되고, 알림을 끄면 서버에서 지워집니다.' }));
+    root.appendChild(h('p', { class: 'note', text: '브라우저가 만든 구독 주소를 발송 서버에 저장해요. 알림을 끄면 서버에서 삭제해요.' }));
     root.appendChild(h('div', { class: 'rows' },
-      ui.row({ icon: 'settings', title: '개인정보와 권한', sub: '저장되는 정보와 권한 관리', onClick: function () { ctx.navigate('privacy'); } }),
-      ui.row({ icon: 'heart', title: '관심 소식 설정', sub: '홈에서 볼 주제 선택', onClick: function () { ctx.navigate('newsprefs'); } })));
-    root.appendChild(h('p', { class: 'note', text: '아이폰은 홈 화면에 추가한 동네콕에서 설정하세요. 앱 안(WebView)에서는 웹 푸시가 동작하지 않을 수 있어요.' }));
+      ui.row({ icon: 'list', title: '개인정보와 권한', onClick: function () { ctx.navigate('privacy'); } }),
+      ui.row({ icon: 'filter', title: '관심 소식 설정', sub: '홈에서 볼 주제 선택', onClick: function () { ctx.navigate('newsprefs'); } })));
+    root.appendChild(h('p', { class: 'note', text: '아이폰은 홈 화면에 추가한 동네콕에서 설정하세요.' }));
     if (state.mode === 'unknown') refresh();
     if (!notifyBound) {
       notifyBound = true;
@@ -312,23 +320,28 @@
     var root = h('div');
     var bridge = androidBridge();
     if (bridge) {
-      var st = androidNotifyState();
+      /* V4.1 36: hero → 관심 알림 받기 스위치 → 12시간 안내 → 확인할 조건 관리 → 앱 알림 권한 */
       root.appendChild(h('div', { class: 'hero-card' },
         h('div', { class: 'hero-ic' }, icon('bell')),
         h('h2', { text: '관심 혜택 알림' }),
         h('p', { text: '이 Android 기기에서 저장한 혜택과 관심 조건의 변경을 주기적으로 확인해요.' })));
-      root.appendChild(ui.guide('약 12시간마다 확인해요. 절전이나 네트워크 상태에 따라 늦어질 수 있어요. 알림 설정은 기기 설정 → 앱 → 동네콕 → 알림에서 바꿀 수 있어요.'));
-      var statusSub = st && st.known
-        ? (st.allowed ? '허용됨 · 약 12시간마다 변경을 확인해 알려드려요' : '차단됨 · 기기 설정에서 알림을 허용해 주세요')
-        : '알림 허용 방법 보기';
+      var on = NK.store.readAndroidNotify();
+      var swRow = h('button', { type: 'button', class: 'check-row', attrs: { role: 'switch', 'aria-checked': String(on) } },
+        h('span', { class: 'row-ic' }, icon('bell')),
+        h('span', { class: 'row-main' }, h('span', { class: 'row-title', text: '관심 알림 받기' }), h('span', { class: 'row-sub', text: on ? '켜짐' : '꺼짐' })),
+        h('span', { class: 'switch' + (on ? ' on' : ''), attrs: { 'aria-hidden': 'true' } }));
+      swRow.addEventListener('click', function () {
+        var next = !NK.store.readAndroidNotify();
+        NK.store.saveAndroidNotify(next);
+        if (NK.store.syncAndroidBridge) NK.store.syncAndroidBridge();
+        ui.toast(next ? '관심 혜택 알림을 켰어요' : '관심 혜택 알림을 껐어요');
+        if (ctx.isCurrent()) NK.app.refresh();
+      });
+      root.appendChild(swRow);
+      root.appendChild(h('p', { class: 'note', text: '약 12시간마다 확인해요. 절전이나 네트워크 상태에 따라 늦어질 수 있어요.' }));
       root.appendChild(h('div', { class: 'rows' },
-        ui.row({ icon: 'bell', title: '알림 권한 상태', sub: statusSub, onClick: function () {
-          if (st && st.canOpen) { if (!openAndroidSettings()) ctx.navigate('permissionguide'); }
-          else ctx.navigate('permissionguide');
-        } }),
-        ui.row({ icon: 'heart', title: '확인할 조건 관리', sub: '내 조건과 관심 키워드', onClick: function () { ctx.navigate('conditions'); } }),
-        ui.row({ icon: 'settings', title: '앱 알림 권한', sub: '알림 허용 방법 보기', onClick: function () { ctx.navigate('permissionguide'); } })));
-      root.appendChild(h('p', { class: 'note', text: '민감한 조건은 알림 발송 서버로 보내지 않고 기기 안에서만 확인해요. 잠금 화면에는 개인 조건을 표시하지 않아요.' }));
+        ui.row({ icon: 'heart', title: '확인할 조건 관리', onClick: function () { ctx.navigate('conditions'); } }),
+        ui.row({ icon: 'settings', title: '앱 알림 권한', onClick: function () { ctx.navigate('permissionguide'); } })));
       focusRerender = function () { if (ctx.isCurrent()) ctx.replace('androidnotify', {}); else focusRerender = null; };
     } else {
       root.appendChild(h('div', { class: 'hero-card' },

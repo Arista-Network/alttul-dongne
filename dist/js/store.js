@@ -142,10 +142,10 @@
     saveMapExpanded: function (expanded) { writeJSON(K.map, { expanded: Boolean(expanded) }); },
 
     /* ── 관심 소식 설정 ── */
-    NEWS_TOPICS: ['events', 'support', 'shops', 'facilities', 'parking'],
+    NEWS_TOPICS: ['events', 'classes', 'support', 'facilities'],
     readNews: function () {
       var raw = readJSON(K.news, null);
-      if (!raw || typeof raw !== 'object') return { configured: false, topics: ['events', 'support', 'shops'], order: ['events', 'support', 'shops'], show: true };
+      if (!raw || typeof raw !== 'object') return { configured: false, topics: ['events', 'classes', 'support'], order: ['events', 'classes', 'support'], show: true };
       var topics = Array.isArray(raw.topics) ? raw.topics.filter(function (t) { return store.NEWS_TOPICS.indexOf(t) > -1; }) : [];
       var order = Array.isArray(raw.order) ? raw.order.filter(function (t) { return store.NEWS_TOPICS.indexOf(t) > -1; }) : [];
       store.NEWS_TOPICS.forEach(function (t) { if (topics.indexOf(t) > -1 && order.indexOf(t) < 0) order.push(t); });
@@ -232,21 +232,21 @@
        나이(band) 단일 · 일·학교/집·가족/지원 필요 태그 복수 */
     COND_BANDS: [['10', '10대', 10, 19], ['20', '20대', 20, 29], ['30', '30대', 30, 39], ['40', '40대', 40, 49], ['50', '50대', 50, 59], ['60', '60대', 60, 69], ['70', '70대 이상', 70, 120]],
     COND_TAGS: [
-      { group: '일·학교', key: 'student', label: '학생', codes: ['0317', '0318', '0319', '0320'], re: '학생|대학생|초등|중학|고등|학교' },
-      { group: '일·학교', key: 'job', label: '구직 중', codes: ['0327'], re: '구직|취업|실업|재취업|내일배움|직업훈련' },
-      { group: '일·학교', key: 'work', label: '직장인', codes: ['0326'], re: '직장인|재직|근로자' },
-      { group: '일·학교', key: 'smallbiz', label: '자영업', codes: ['1101', '1102', '1103', '1201', '1202', '1299'], re: '소상공인|자영업|사업자|창업|점포|전통시장' },
-      { group: '일·학교', key: 'retired', label: '은퇴', codes: [], re: '은퇴|퇴직|고령|어르신|노인|기초연금|장기요양' },
-      { group: '집·가족', key: 'single', label: '1인 가구', codes: ['0404'], re: '1인\\s*가구|독거|단독' },
-      { group: '집·가족', key: 'nohouse', label: '무주택', codes: ['0412'], re: '무주택|전세|월세|주거급여|임차' },
-      { group: '집·가족', key: 'parenting', label: '육아', codes: ['0301', '0302', '0303'], re: '임신|출산|난임|육아|영유아|신생아|부모급여|아동수당' },
-      { group: '집·가족', key: 'multichild', label: '다자녀', codes: ['0411'], re: '다자녀|다둥이|셋째|둘째|세\\s*자녀|2자녀|3자녀' },
-      { group: '집·가족', key: 'singleparent', label: '한부모', codes: ['0403'], re: '한부모|조손|미혼모|미혼부' },
-      { group: '지원 필요', key: 'disability', label: '장애 지원', codes: ['0328'], re: '장애' },
-      { group: '지원 필요', key: 'lowincome', label: '저소득', codes: ['0201', '0202', '0203', '0204'], re: '기초생활|차상위|저소득|수급자|중위소득|생계급여|의료급여' },
-      { group: '지원 필요', key: 'care', label: '돌봄', codes: [], re: '돌봄|간병|요양|가사' }
+      { group: '일 · 학교', key: 'student', label: '학생', codes: ['0317', '0318', '0319', '0320'], re: '학생|대학생|초등|중학|고등|학교' },
+      { group: '일 · 학교', key: 'job', label: '구직 중', codes: ['0327'], re: '구직|취업|실업|재취업|내일배움|직업훈련' },
+      { group: '일 · 학교', key: 'work', label: '직장인', codes: ['0326'], re: '직장인|재직|근로자' },
+      { group: '일 · 학교', key: 'smallbiz', label: '자영업', codes: ['1101', '1102', '1103', '1201', '1202', '1299'], re: '소상공인|자영업|사업자|창업|점포|전통시장' },
+      { group: '일 · 학교', key: 'retired', label: '은퇴', codes: [], re: '은퇴|퇴직|고령|어르신|노인|기초연금|장기요양' },
+      { group: '집 · 가족', key: 'single', label: '1인 가구', codes: ['0404'], re: '1인\\s*가구|독거|단독' },
+      { group: '집 · 가족', key: 'nohouse', label: '무주택', codes: ['0412'], re: '무주택|전세|월세|주거급여|임차' },
+      { group: '집 · 가족', key: 'parenting', label: '육아', codes: ['0301', '0302', '0303'], re: '임신|출산|난임|육아|영유아|신생아|부모급여|아동수당' },
+      { group: '집 · 가족', key: 'multichild', label: '다자녀', codes: ['0411'], re: '다자녀|다둥이|셋째|둘째|세\\s*자녀|2자녀|3자녀' },
+      { group: '집 · 가족', key: 'singleparent', label: '한부모', codes: ['0403'], re: '한부모|조손|미혼모|미혼부' },
+      { group: '지원 필요 (선택)', key: 'disability', label: '장애 지원', codes: ['0328'], re: '장애' },
+      { group: '지원 필요 (선택)', key: 'lowincome', label: '저소득', codes: ['0201', '0202', '0203', '0204'], re: '기초생활|차상위|저소득|수급자|중위소득|생계급여|의료급여' },
+      { group: '지원 필요 (선택)', key: 'care', label: '돌봄', codes: [], re: '돌봄|간병|요양|가사' }
     ],
-    COND_GROUP_LABEL: ['일·학교', '집·가족', '지원 필요'],
+    COND_GROUP_LABEL: ['일 · 학교', '집 · 가족', '지원 필요 (선택)'],
     readConditions: function () {
       var raw = readJSON(K.conditions, null);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
@@ -412,8 +412,25 @@
   function sendBridge() {
     var b = androidBridge();
     if (!b) return false;
-    try { b.syncFavorites(JSON.stringify(bridgePayload())); return true; } catch (e) { return false; }
+    try {
+      var payload = bridgePayload();
+      /* V4.1 36: '관심 알림 받기'를 끄면 확인할 조건·혜택이 없는 상태를 보내 Android 확인 대상을 비운다 */
+      if (!store.readAndroidNotify()) {
+        payload.favorites = [];
+        payload.keywords = [];
+        payload.conditions = { province: payload.conditions.province, district: payload.conditions.district, ageMin: null, ageMax: null, tags: [], tagCodes: [] };
+        payload.seen = [];
+      }
+      b.syncFavorites(JSON.stringify(payload)); return true;
+    } catch (e) { return false; }
   }
+  var ANDROID_NOTIFY_KEY = 'gonggongmoa:android-notify';
+  store.readAndroidNotify = function () {
+    try { return localStorage.getItem(ANDROID_NOTIFY_KEY) !== '0'; } catch (e) { return true; }
+  };
+  store.saveAndroidNotify = function (on) {
+    try { localStorage.setItem(ANDROID_NOTIFY_KEY, on ? '1' : '0'); } catch (e) {}
+  };
   function missingBenefitHash() {
     return store.readFavorites().some(function (f) {
       var isGov = f.source === 'gov24' || f.kind === 'gov24' || (!f.source && !f.kind);

@@ -407,11 +407,11 @@
   };
 
   /* ── 관심 소식(홈 2건 / news 전체) ── */
-  data.topicLabel = function (topic) { return { events: '행사·강좌', support: '지원사업', shops: '착한가격', facilities: '공공시설', parking: '주차장' }[topic] || topic; };
+  data.topicLabel = function (topic) { return { events: '행사', classes: '강좌', support: '지원사업', facilities: '공공시설', shops: '착한가격', parking: '주차장' }[topic] || topic; };
   data.newsItems = function () {
     var prefs = NK.store.readNews();
-    var topics = prefs.configured ? prefs.order.filter(function (t) { return prefs.topics.indexOf(t) > -1; }) : ['events', 'support', 'shops'];
-    if (!prefs.configured) topics = ['events', 'support', 'shops', 'facilities', 'parking'];
+    var topics = prefs.configured ? prefs.order.filter(function (t) { return prefs.topics.indexOf(t) > -1; }) : ['events', 'classes', 'support'];
+    if (!prefs.configured) topics = ['events', 'classes', 'support', 'facilities'];
     var jobs = topics.map(function (topic) {
       return buildTopic(topic).then(function (list) { return { topic: topic, items: list }; }).catch(function () { return { topic: topic, items: [] }; });
     });
@@ -430,6 +430,16 @@
   function today() { return U.todayKst(); }
   function buildTopic(topic) {
     if (topic === 'events') {
+      return data.scoped('events', {}).then(function (res) {
+        var t = today();
+        var open = res.items.filter(function (it) { var r = it.raw; return (!r.end || r.end >= t); });
+        open.sort(function (a, b) { return String(a.raw.start || a.raw.end || '9999').localeCompare(String(b.raw.start || b.raw.end || '9999')); });
+        return open.slice(0, 4).map(function (it) {
+          return { topic: topic, title: it.name, sub: data.summaryOf(it), route: 'event', params: { cat: 'events', id: it.id }, item: it, badge: data.catLabel('events') };
+        });
+      });
+    }
+    if (topic === 'classes') {
       return data.scoped('classes', {}).then(function (res) {
         var t = today();
         var open = res.items.filter(function (it) { var r = it.raw; return (!r.end || r.end >= t); });

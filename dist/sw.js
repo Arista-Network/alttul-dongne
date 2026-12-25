@@ -1,16 +1,17 @@
-/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-5) + 웹 푸시.
+/* 동네콕(구 공공모아) service worker — 앱 셸 오프라인 캐시 (dongnekok-v4-6) + 웹 푸시.
    V4.0(15px 기본 글자) 셸 자산을 프리캐시한다. v4-1: 웹 푸시(새 소식 알림 받기) — js/push.js 추가, push/notificationclick 핸들러.
    v4-2: 앱 아이콘·헤더 로고를 새 동네콕(집+핀) 디자인으로 교체(goodprice/icon-*, js/ui.js).
    v4-3: Leaflet 지도 핀(.nk-pin) 좌표 밀림 수정 — position:absolute 복원, 핀 끝점 기준 iconAnchor [14,31], CSS 기하 정렬(v4.css·js/ui.js).
    v4-4: 웹 V4.1 — js/screens-v41.js 추가(알림 보강·개인화 복원·제도 매뉴얼·이용처·착한가격 비교/결제수단·공공시설 예약·에너지·행사 추천).
    v4-5: Android 관심 알림 브리지(GonggongmoaBridge.syncFavorites) 호출 복구·알림 권한 상태 읽기, 비교 시트 메뉴명 한 줄 처리, privacy.html 위치·알림 문구 정리, 앱 정보 버전 4.1.
+   v4-6: 외주 V4.1 시안 그대로 전수 반영 — 홈(09)·관심(10·50~52)·개인 혜택(17)·착한가격(18·44·20)·공공시설 상세(21·48)·이용처(14~16·30~32·41·43)·매뉴얼(13·42)·에너지(22)·관심 키워드(38)·변경 내역(40)·관심 업소(39)·관심 소식 설정(55)·물품 대여(54)·알림 상태 문구(01~06·24~26·33~35·47·53)·설정(03)·개인정보(06)·Android 관심 알림 스위치(36), 외부 링크 Android WebView 이동 수정(window.open→location.href).
    화면(navigation)은 네트워크 우선, 실패하면 캐시된 index.html.
    앱 셸(html·css·js·폰트·아이콘·로컬 Leaflet)은 캐시 우선 + 뒤에서 갱신.
    데이터(.json)와 하위 앱(goodprice·public-facilities·local-events)은 캐시하지 않고 네트워크로 바로 보낸다.
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
    https 배포에서만 등록된다(js/start.js 참고).
    푸시 페이로드: push-hub Worker 가 보낸 {title, body?, url?, tag?} JSON. */
-const CACHE = "dongnekok-v4-5";
+const CACHE = "dongnekok-v4-6";
 const ASSETS = [
   "./",
   "./index.html",
