@@ -472,7 +472,10 @@
 
   function benefitsView(ctx) {
     var p = ctx.params || {};
-    var sub = BENEFIT_CHIPS.some(function (c) { return c.key === p.sub; }) ? p.sub : 'events';
+    /* 옛 딥링크(#gov 등)는 라벨('지원금')로, 새 링크는 키('gov24')로 들어올 수 있어 둘 다 받는다 */
+    var subHit = BENEFIT_CHIPS.filter(function (c) { return c.key === p.sub || c.label === p.sub; })[0];
+    var sub = subHit ? subHit.key : 'events';
+    var district = store.district || '';
     ctx.chrome({ title: '혜택', back: false });
     var root = h('div', { class: 'v6-benefits' });
 
