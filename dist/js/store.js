@@ -471,7 +471,11 @@
     var mode = store.readThemeMode();
     var dark = mode === 'dark';
     if (mode === 'system') {
-      dark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      /* Android 앱은 시스템 야간 모드일 때 ?night=1 을 붙여 연다 — js/boot.js 와 같은 규칙.
+         (WebView 테마가 Light 라 prefers-color-scheme 은 늘 light 로 온다) */
+      var queryNight = false;
+      try { queryNight = /(?:^|[?&])night=1(?:&|$)/.test(location.search); } catch (e) {}
+      dark = queryNight || Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
     if (dark) document.documentElement.setAttribute('data-night', '1');
     else document.documentElement.removeAttribute('data-night');
