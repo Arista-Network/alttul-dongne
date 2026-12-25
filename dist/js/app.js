@@ -29,10 +29,13 @@
     place: '이용처 상세', cultureDetail: '이용처 상세', sportsDetail: '이용처 상세', govYouth: '전체 청년 사업', govMine: '개인 혜택', govToday: '개인 혜택',
     favShop: '관심 업소', places: '저장한 장소', directoryFav: '저장한 이용처', manualDetail: '제도 상세', rentalAll: '전국 대여 안내',
     filtersShop: '업소 상세 필터', addressSearch: '외부 지도 검색', shopPins: '착한가격 지도', shopMatch: '착한가격 업소', menuFirst: '착한가격 업소', shopSelection: '착한가격 업소',
-    energyFilter: '사용처 필터', android: '관심 혜택 알림', permissions: '알림 허용 방법', mainGps: '동네콕', newsOff: '동네콕', mainNoFeed: '동네콕', changedRegion: '지역 변경 확인', limits: '표시 한도 안내', compare: '선택한 업소 비교'
+    energyFilter: '사용처 필터', android: '관심 혜택 알림', permissions: '알림 허용 방법', mainGps: '동네콕', newsOff: '동네콕', mainNoFeed: '동네콕', changedRegion: '지역 변경 확인', limits: '표시 한도 안내', compare: '선택한 업소 비교',
+    /* V6.0 라우트 */
+    benefits: '혜택', locfound: '위치 확인', locate: '내 위치', v6shops: '착한가격', v6detail: '상세'
   };
-  var ROOT_OF = { home: 'home', map: 'map', fav: 'fav', menu: 'menu' };
-  var state = app.state = { tab: 'home', stacks: { home: [], map: [], fav: [], menu: [] }, sheet: null, pendingSheet: null };
+  var ROOT_OF = { home: 'home', benefits: 'benefits', fav: 'fav' };
+  var BENEFIT_ROUTES = ['benefits', 'event', 'lesson', 'benefit', 'bizdetail', 'manualdetail', 'manualDetail', 'rentdetail', 'energydetail', 'detail', 'place', 'cultureDetail', 'sportsDetail', 'care', 'culture', 'sports', 'energy', 'rental', 'facilities', 'spaces'];
+  var state = app.state = { tab: 'home', stacks: { home: [], benefits: [], fav: [] }, sheet: null, pendingSheet: null };
   var gen = 0;
   var mapHandle = null;
   var chromeNow = null;
@@ -80,9 +83,17 @@
 
   app.push = function (route, params, opts) {
     opts = opts || {};
+    if (!NK.screens[route]) {
+      var mapped = legacy({ route: route, params: params || {} });
+      if (mapped && mapped.route && mapped.route !== route) {
+        route = mapped.route; params = mapped.params || {};
+        if (mapped.sheet) opts = Object.assign({}, opts, { sheet: mapped.sheet });
+      }
+    }
     var st = stack();
     if (st.length) st[st.length - 1].scrollY = window.scrollY;
     var entry = { route: route, params: params || {}, sheet: null, scrollY: 0 };
+    if (opts.sheet) entry._sheet = opts.sheet;
     if (opts.replace) { st[st.length - 1] = entry; pushHistory(true); }
     else { st.push(entry); pushHistory(false); }
     render({ scrollTop: true });
@@ -137,14 +148,29 @@
     });
   }
   app.regionChosen = function (province, district) {
-    store.setRegion(province, district || '');
+    store.clearPlace();
+    store.setRegion(province, district || '', 'manual');
+    store.markStarted();
     state.tab = 'home';
     state.stacks.home = [rootEntry('home')];
-    ['map', 'fav', 'menu'].forEach(function (k) { state.stacks[k] = [rootEntry(k)]; });
+    ['benefits', 'fav'].forEach(function (k) { state.stacks[k] = [rootEntry(k)]; });
     ui.closeSheet(true); state.sheet = null;
     pushHistory(false);
     render({ scrollTop: true });
     ui.toast(store.regionLabel() + ' 기준으로 열었어요');
+  };
+  /* 위치로 찾은 지역 확정 — 확인 카드의 [주변 보기] */
+  app.applyLocated = function (place) {
+    store.setPlace(place);
+    store.setRegion(place.province || '', place.district || '', 'gps');
+    store.markStarted();
+    var key = state.tab;   // 시트가 열린 탭 스택을 그대로 홈으로 교체
+    state.tab = 'home';
+    state.stacks.home = [rootEntry('home')];
+    ['benefits', 'fav'].forEach(function (k) { if (k !== key) state.stacks[k] = [rootEntry(k)]; });
+    ui.closeSheet(true); state.sheet = null;
+    pushHistory(false);
+    render({ scrollTop: true });
   };
   app.commitSheet = function (after) {
     app.closeSheetSilent();
@@ -159,9 +185,8 @@
     var entry = current();
     var view = document.getElementById('view');
     var title = app.TITLES[entry.route] || '동네콕';
-    var chrome = { title: title, back: stack().length > 1 || (state.tab !== 'home' && entry === stack()[0]), brand: entry.route === 'home', right: null, tabbar: true };
-    if (entry.route === 'home' || entry.route === 'fold') { chrome.brand = true; chrome.title = '동네콕'; }
-    if (entry.route === 'settings') chrome.right = 'home';
+    var chrome = { title: title, back: stack().length > 1, brand: entry.route === 'home', right: null, tabbar: true };
+    if (entry.route === 'home') { chrome.brand = true; chrome.title = '동네콕'; }
     if (entry.route === 'start') { chrome.tabbar = false; chrome.brand = true; chrome.back = false; }
     var ctx = {
       params: entry.params || {}, entry: entry, route: entry.route,
@@ -190,6 +215,7 @@
       if (!node) node = ui.state({ icon: 'info', title: '표시할 내용이 없어요' });
       view.replaceChildren(node);
       if (opts.restore) { try { window.scrollTo(0, entry.scrollY || 0); } catch (e) {} }
+      if (entry._sheet) { var sn = entry._sheet; delete entry._sheet; app.openSheet(sn); }
     }).catch(function (err) { showError(token, err); });
   }
   function showError(token, err) {
@@ -247,65 +273,52 @@
     return { route: parts[0], params: params };
   }
   function legacy(info) {
-    var r = info.route, p = info.params;
+    var r = info.route, p = info.params || {};
+    function home(extra) { var o = {}; for (var k in p) if (['cat','view','free','q','sort'].indexOf(k) > -1) o[k] = p[k]; return { route: 'home', params: Object.assign(o, extra || {}) }; }
+    function ben(sub) { return { route: 'benefits', params: sub ? { sub: sub } : {} }; }
+    function favSheet(sheet) { return { route: 'fav', params: {}, sheet: sheet || null }; }
     if (r === 'nearby') {
-      var f = p.filter || 'all', list = p.view === 'list';
-      var map = { all: ['map', 'list'], shops: ['shopsMap', 'shops'], parking: ['parking', 'parklist'], toilets: ['toiletsMap', 'toilets'], facilities: ['facilitiesMap', 'facilities'], rental: ['rentalMap', 'rental'], energy: ['energyMap', 'energy'] };
-      var pair = map[f] || map.all;
-      var params = {};
-      if (p.query) params.q = p.query;
-      if (p.free === '1') params.free = '1';
-      return { route: list ? pair[1] : pair[0], params: params };
+      var f = p.filter || 'all';
+      if (f === 'parking') return home({ cat: 'parking', view: p.view === 'list' ? 'list' : 'map' });
+      if (f === 'toilets') return home({ cat: 'toilets', view: p.view === 'list' ? 'list' : 'map' });
+      if (f === 'shops') return home({ cat: 'shops' });
+      return ben(f === 'facilities' ? '공공시설' : (f === 'rental' ? '물품 대여' : (f === 'energy' ? '에너지바우처' : '행사')));
     }
-    if (r === 'shops') return { route: 'shops', params: p };
-    if (r === 'spaces') return { route: 'spaces', params: p };
-    if (r === 'convenience') return { route: 'map', params: p };
-    if (r === 'events') {
-      if (p.free === '1' || Object.prototype.hasOwnProperty.call(p, 'free')) return { route: 'freeevents', params: p };
-      if (p.mode === 'events') return { route: 'festival', params: p };
-      return { route: 'events', params: p };
-    }
-    if (r === 'classes') return { route: p.free === '1' || location.hash.indexOf('?free') > -1 ? 'freeclass' : 'classes', params: p };
-    if (r === 'support') {
-      if (p.mode === 'gov24') return { route: 'gov', params: p };
-      if (p.mode === 'business') return { route: 'business', params: p };
-      if (p.mode === 'training') return { route: 'training', params: p };
-      return { route: 'support', params: p };
-    }
-    if (r === 'providers') return { route: 'support', params: p };
-    if (r === 'free') return { route: 'free', params: p };
-    /* ── V5.0 legacy 별칭 (구 딥링크·알림 링크 보존) ── */
-    if (r === 'use') { var uk = p.k || 'childcare'; return { route: uk === 'culture' ? 'culture' : (uk === 'sports' ? 'sports' : 'care'), params: p.q ? { q: p.q } : {} }; }
-    if (r === 'usemap') { var umk = p.k || 'childcare'; return { route: umk === 'culture' ? 'cultureMap' : (umk === 'sports' ? 'sportsMap' : 'careMap'), params: p.q ? { q: p.q } : {} }; }
-    if (r === 'usedetail') {
-      var udk = p.k || 'childcare';
-      return { route: udk === 'culture' ? 'cultureDetail' : (udk === 'sports' ? 'sportsDetail' : 'place'), params: { id: p.id || '' } };
-    }
-    if (r === 'newsprefs') return { route: 'prefs', params: p };
-    if (r === 'conditions') return { route: 'situation', params: p };
-    if (r === 'benefitalerts') return { route: 'changes', params: p };
-    if (r === 'favshops') return { route: 'favShop', params: p };
-    if (r === 'favplace') return { route: 'places', params: p };
-    if (r === 'manualdetail') return { route: 'manualDetail', params: p };
-    if (r === 'androidnotify') return { route: 'android', params: p };
-    if (r === 'permissionguide') return { route: 'permissions', params: p };
-    if (r === 'rentalhome') return { route: 'rental', params: p };
-    if (r === 'shopMatch' || r === 'menuFirst' || r === 'shopSelection') return { route: 'shops', params: p };
-    if (r === 'shopCost') return { route: 'shops', params: { q: p.q || '', budget: p.budget || '6500', sort: p.sort || '' } };
-    if (r === 'govMine') return { route: 'gov', params: { match: 'mine', q: p.q || '', sort: p.sort || '' } };
-    if (r === 'govToday') return { route: 'gov', params: { match: 'urgent', q: p.q || '', sort: p.sort || '' } };
-    if (r === 'mainGps' || r === 'newsOff' || r === 'mainNoFeed') return { route: 'home', params: {} };
-    if (r === 'shopGeo' || r === 'shopSecond' || r === 'shopThird') return { route: 'shopdetail', params: { id: p.id || '', cat: 'shops' } };
-    if (r === 'energyNoGeo' || r === 'mapOnly') return { route: 'energyMap', params: p };
-    if (r === 'energySearch' || r === 'energyEmpty') return { route: 'energy', params: p };
-    if (r === 'partial' || r === 'noLocation') return { route: 'map', params: p };
-    if (r === 'changedRegion') return { route: 'region', params: p };
-    if (r === 'prefsOff' || r === 'topicSix') return { route: 'prefs', params: p };
-    if (r === 'editLimit' || r === 'editShort' || r === 'editFree') return { route: 'edit', params: p };
-    if (r === 'youthEmpty') return { route: 'youth', params: p };
-    if (r === 'directoryEmpty') return { route: 'care', params: {} };
-    if (r === 'noContact') return { route: 'place', params: p };
-    if (r === 'fav') return { route: 'fav', params: p };
+    /* ── V6.0: 탭 3개(주변·혜택·관심) — 옛 라우트·딥링크는 새 화면/시트로 안전하게 보낸다 ── */
+    if (r === 'home' || r === 'fold' || r === 'start' || r === 'benefits' || r === 'fav' || r === 'settings' || r === 'about' || r === 'region' || r === 'regions' || r === 'district' || r === 'seoul' || r === 'incheon' || r === 'search' || r === 'results' || r === 'theme' || r === 'font' || r === 'privacy' || r === 'help' || r === 'external' || r === 'phone' || r === 'directions' || r === 'shops' || r === 'shopdetail' || r === 'notify' || r === 'permissionguide' || r === 'androidnotify' || r === 'saved') return { route: r, params: p };
+    if (r === 'map' || r === 'list' || r === 'open' || r === 'lower' || r === 'menu' || r === 'all' || r === 'edit' || r === 'order') return home(r === 'map' || r === 'list' || r === 'open' ? { cat: p.filter || p.cat || '' } : {});
+    if (r === 'parking' || r === 'parklist' || r === 'parkpin' || r === 'freepark') return home({ cat: 'parking', view: r === 'parking' ? 'map' : 'list' });
+    if (r === 'toilets' || r === 'toiletsMap') return home({ cat: 'toilets' });
+    if (r === 'shopsMap' || r === 'shopPins' || r === 'shopMatch' || r === 'menuFirst' || r === 'shopSelection' || r === 'filtersShop' || r === 'limits') return home({ cat: 'shops' });
+    if (r === 'shopCost') return { route: 'shops', params: { q: p.q || '', budget: p.budget || '', sort: p.sort || '' } };
+    if (r === 'facilities' || r === 'facilitiesMap' || r === 'spaces' || r === 'spacesMap' || r === 'spacedetail') return ben('공공시설');
+    if (r === 'rental' || r === 'rentalMap' || r === 'rentalhome' || r === 'rentalAll') return ben('물품 대여');
+    if (r === 'energy' || r === 'energyMap' || r === 'energySearch' || r === 'energyEmpty' || r === 'energyNoGeo' || r === 'mapOnly') return ben('에너지바우처');
+    if (r === 'care' || r === 'careMap' || r === 'carePins' || r === 'directoryEmpty') return ben('아이돌봄');
+    if (r === 'culture' || r === 'cultureMap' || r === 'culturePins') return ben('문화누리');
+    if (r === 'sports' || r === 'sportsMap' || r === 'sportsPins') return ben('스포츠강좌');
+    if (r === 'use') { var uk = p.k || 'childcare'; return ben(uk === 'culture' ? '문화누리' : (uk === 'sports' ? '스포츠강좌' : '아이돌봄')); }
+    if (r === 'usemap') { var umk = p.k || 'childcare'; return ben(umk === 'culture' ? '문화누리' : (umk === 'sports' ? '스포츠강좌' : '아이돌봄')); }
+    if (r === 'usedetail') { var udk = p.k || 'childcare'; return { route: udk === 'culture' ? 'cultureDetail' : (udk === 'sports' ? 'sportsDetail' : 'place'), params: { k: udk, id: p.id || '' } }; }
+    if (r === 'events' || r === 'festival' || r === 'upcoming' || r === 'freeevents' || r === 'eventmap') return ben('행사');
+    if (r === 'classes' || r === 'freeclass' || r === 'classfilter' || r === 'dates') return ben('강좌');
+    if (r === 'support' || r === 'gov' || r === 'govMine' || r === 'govToday' || r === 'govYouth' || r === 'youth' || r === 'youthEmpty') return ben('지원금');
+    if (r === 'business') return ben('사업자 지원');
+    if (r === 'training') return ben('직업훈련');
+    if (r === 'manual' || r === 'supportProviders') return ben('제도 매뉴얼');
+    if (r === 'deadlines') return ben('마감 임박');
+    if (r === 'prefs' || r === 'newsprefs' || r === 'prefsOff' || r === 'topicSix' || r === 'news' || r === 'mainNoFeed' || r === 'newsOff' || r === 'free') return ben(null);
+    if (r === 'keywords' || r === 'conditions' || r === 'situation' || r === 'situationReset') return favSheet('v6conditions');
+    if (r === 'benefitalerts' || r === 'changes') return favSheet('v6alerts');
+    if (r === 'fav' || r === 'favplace' || r === 'places' || r === 'favnews' || r === 'favsupport' || r === 'favshops' || r === 'favShop' || r === 'directoryFav' || r === 'unsave') return { route: 'fav', params: p };
+    if (r === 'loc' || r === 'denied' || r === 'gpsfail' || r === 'locfound' || r === 'mainGps') return { route: 'home', params: {}, sheet: 'v6locate' };
+    if (r === 'pin') { var pc = p.cat || 'facilities'; return { route: data.detailRouteFor(pc), params: { cat: pc, id: p.id || '' } }; }
+    if (r === 'noContact' || r === 'changedRegion') return { route: r === 'changedRegion' ? 'region' : 'detail', params: p };
+    if (r === 'addressSearch') return { route: 'directions', params: { name: p.name || '', address: p.address || '', cat: 'facilities', id: p.id || '' } };
+    if (r === 'manualdetail' || r === 'manualDetail') return { route: 'manualdetail', params: p };
+    if (r === 'shopGeo' || r === 'shopSecond' || r === 'shopThird') return { route: 'shopdetail', params: { cat: 'shops', id: p.id || '' } };
+    if (r === 'part' || r === 'partial' || r === 'noLocation') return home();
+    if (r === 'providers') return ben('지원금');
     return { route: r, params: p };
   }
   function boot() {
@@ -313,9 +326,10 @@
     if (!info) {
       if (store.isFirstRun() && !store.wasStarted()) info = { route: 'start', params: {} };
       else info = { route: 'home', params: {} };
-    } else info = legacy(info);
-    var route = info.route === 'fold' ? 'fold' : info.route;
-    var tabKey = ROOT_OF[route] ? route : 'home';
+    } else { var raw = info; info = legacy(info); if (raw.route === 'start') info = { route: 'start', params: info.params || {} }; }
+    var route = info.route;
+    if (route !== 'start' && !NK.screens[route]) { route = 'home'; info.params = {}; }
+    var tabKey = ROOT_OF[route] ? route : (BENEFIT_ROUTES.indexOf(route) > -1 ? 'benefits' : 'home');
     state.tab = tabKey;
     var entry = { route: route, params: info.params || {}, sheet: null, scrollY: 0 };
     state.stacks[tabKey] = [rootEntry(tabKey)];
@@ -323,6 +337,7 @@
     else state.stacks[tabKey][0] = entry;
     try { history.replaceState(snapshot(), '', hashFor(entry)); } catch (e) {}
     render({});
+    if (info.sheet) { var ps = info.sheet; setTimeout(function () { app.openSheet(ps); }, 60); }
   }
 
   /* ── 온라인/오프라인 배너 ── */

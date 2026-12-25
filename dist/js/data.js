@@ -253,9 +253,13 @@
     var base = Number(r.baseFee);
     if (!isFinite(base)) return '유료 · 요금 확인 필요';
     var minutes = Number(r.baseTime);
-    var text = (minutes > 0 ? minutes + '분 ' : '') + U.won(base);
-    if (base === 0 && r.notes) return '유료(구간) · ' + text;
-    return text + (r.notes ? '' : '');
+    /* V6.0: '유료(구간) · 60분 0원' 오표기 정리 — 기본요금 0원은 무료 시간/정기권/확인 필요로 자연스럽게 */
+    if (base === 0) {
+      if (/월\s*정기|정기\s*전용|정기권/.test(String(r.notes || ''))) return '월 정기권 전용';
+      if (minutes > 0) return '기본 ' + minutes + '분 무료 · 이후 요금 확인 필요';
+      return '요금 확인 필요';
+    }
+    return (minutes > 0 ? minutes + '분 ' : '') + U.won(base);
   }
   function parkingHours(r) {
     var parts = [];
@@ -279,10 +283,18 @@
     return all ? '주말 휴관' : (hoursPair(f.weekend) || '');
   }
 
+  /* V6.0: 화장실 개방시간 원본이 '0'·'24'·'9' 같은 숫자이거나 '-' 인 경우가 있어 자연스럽게 바꾼다 */
+  function toiletHours(h) {
+    var t = String(h === null || h === undefined ? '' : h).trim();
+    if (!t || t === '-' || t === '0' || t === '24' || t === '24시간' || t === '상시' || t === '연중무휴' || t === '00:00~24:00') return '상시 개방';
+    if (/^\d{1,2}$/.test(t)) return '1일 ' + t + '시간 개방';
+    return t.split('/')[0];
+  }
+  data.toiletHours = toiletHours;
   data.summaryOf = function (item) {
     var r = item.raw || {};
     if (item.cat === 'parking') return [parkingFee(r), parkingHours(r) !== '운영 시간 확인 필요' ? '' : '운영 시간 확인 필요'].filter(Boolean).join(' · ');
-    if (item.cat === 'toilets') return r.hours ? r.hours.split('/')[0] : '개방시간 확인';
+    if (item.cat === 'toilets') return toiletHours(r.hours);
     if (item.cat === 'shops') return (r.category || '착한가격업소') + (r.menus && r.menus.length ? ' · 메뉴 ' + r.menus.length + '개' : '');
     if (item.cat === 'facilities') return (r.category || '공공시설') + ' · ' + facilityFee(r);
     if (item.cat === 'rental') return [r.category, r.fee].filter(Boolean).join(' · ');
@@ -324,7 +336,7 @@
       sections.push({ title: '주차장 정보', rows: rows });
       if (r.notes) sections.push({ title: '요금 할인·유의 사항', text: r.notes });
     } else if (item.cat === 'toilets') {
-      rows = [['주소', r.address], ['개방 시간', r.hours], ['장애인용', r.accessible ? '설치됨' : '정보 없음'], ['전화', r.phone], ['관리 기관', r.operator]];
+      rows = [['주소', r.address], ['개방 시간', toiletHours(r.hours)], ['장애인용', r.accessible ? '설치됨' : '정보 없음'], ['전화', r.phone], ['관리 기관', r.operator]];
       footnote = '공중화장실 공개자료 기준입니다. 개방 시간은 현장 안내를 확인해 주세요.';
       source = r.operator || '지방자치단체'; url = 'https://www.data.go.kr/data/15012892/standard.do';
       sections.push({ title: '화장실 정보', rows: rows });
@@ -392,7 +404,7 @@
     opts = opts || {};
     var q = U.norm(query);
     if (!q) return Promise.resolve({ items: [], counts: {} });
-    var cats = opts.cats || ['facilities', 'shops', 'parking', 'toilets', 'classes', 'events', 'rental', 'energy', 'gov24'];
+    var cats = opts.cats || ['facilities', 'shops', 'parking', 'toilets', 'classes', 'events', 'rental', 'energy', 'gov24', 'business', 'training'];
     return Promise.all(cats.map(function (cat) {
       return data.scoped(cat, { province: opts.province, district: opts.district }).then(function (res) {
         return res.items.filter(function (it) { return it.search.indexOf(q) > -1; }).map(function (it) { return it; });
@@ -411,9 +423,16 @@
   data.newsItems = function () {
     var prefs = NK.store.readNews();
     var topics = prefs.configured ? prefs.order.filter(function (t) { return prefs.topics.indexOf(t) > -1; }) : ['events', 'classes', 'support'];
-    if (!prefs.configured) topics = ['events', 'classes', 'support', 'facilities'];
+    var district = NK.store.district || '';
+    function inDistrict(entry) {
+      /* V6.0: 시·군·구를 골랐으면 다른 시·군 행사·시설이 소식에 섞이지 않게 한다 */
+      if (!district) return true;
+      var it = entry.item || {};
+      return data.districtMatch(it, district);
+    }
     var jobs = topics.map(function (topic) {
-      return buildTopic(topic).then(function (list) { return { topic: topic, items: list }; }).catch(function () { return { topic: topic, items: [] }; });
+      var geo = ['events', 'classes', 'facilities', 'shops', 'parking'].indexOf(topic) > -1;
+      return buildTopic(topic).then(function (list) { return { topic: topic, items: geo ? list.filter(inDistrict) : list }; }).catch(function () { return { topic: topic, items: [] }; });
     });
     return Promise.all(jobs).then(function (groups) {
       /* 주제를 고루 섞어서: 각 주제 1번째 → 각 주제 2번째 순으로 */
@@ -740,6 +759,7 @@
         res.items.forEach(function (it) {
           var r = it.raw || {};
           if (r.status === 'close' || r.status === 'always') return;
+          if (/시연\s*테스트|테스트\s*\(운영\)|테스트용/.test(String(it.name || ''))) return;
           var d = U.dday(r.endDate);
           if (d === null || d < 0) return;
           out.push({ key: 'gov24:' + it.id, owner: 'person', ownerLabel: '개인', kind: 'gov24', title: it.name, endDate: r.endDate, dday: d, deadlineLabel: '마감', sub: [data.gov24Deadline(r), r.org].filter(Boolean).join(' · '), org: r.org || '', route: 'benefit', params: { cat: 'gov24', id: it.id } });

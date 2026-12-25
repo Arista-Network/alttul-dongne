@@ -39,11 +39,11 @@
   var district = '';
   try { district = localStorage.getItem(K.district) || ''; } catch (e) {}
   var myPlace = readJSON(K.place, null);
+  /* V6.0: 콜드 스타트에는 정밀 좌표(place)만 지우고, 위치로 찾았던 '지역명'은 남긴다.
+     (예전에는 gps 지역까지 비워 매번 #start 로 되돌아갔다) */
   if (window.gonggongmoaColdStart && regionStore.source === 'gps') {
-    regionStore.shared = ''; regionStore.source = ''; district = '';
-    persistRegions();
-    try { localStorage.removeItem(K.district); } catch (e) {}
     myPlace = null;
+    try { localStorage.removeItem(K.place); } catch (e) {}
   }
   function persistRegions() {
     ['home', 'events', 'shops', 'spaces', 'support'].forEach(function (k) { regionStore[k] = regionStore.shared; });

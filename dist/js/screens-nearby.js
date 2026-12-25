@@ -448,13 +448,26 @@
       ctx.chrome({ title: item.name });
       var info = data.detailOf(item);
       var root = h('div');
-      /* 상단 지도 미리보기(장소형) */
+      /* V6.0: 가짜 지도 일러스트 제거 → 실제 카카오맵 미니 뷰(좌표 있을 때) 또는 위치 정보 + 외부 지도 열기 */
       var placeLike = ['parking', 'toilets', 'shops', 'facilities', 'rental', 'energy'].indexOf(item.cat) > -1;
-      if (placeLike) {
-        var hero = h('button', { type: 'button', class: 'detail-hero', aria: { label: '주변 지도 보기' } });
-        NK.cityMapPreview(hero, { label: '주변 지도', seed: 3 });
-        hero.addEventListener('click', function () { ctx.navigate('map'); });
-        root.appendChild(hero);
+      if (placeLike && U.validCoords(item.lat, item.lng)) {
+        var mapHost = h('div', { class: 'map-canvas v6-mini-map', attrs: { 'aria-label': item.name + ' 위치 지도' } });
+        root.appendChild(mapHost);
+        var selfItem = { key: 'self:' + item.id, name: item.name, lat: item.lat, lng: item.lng };
+        var minHandle = ui.mapView(mapHost, {
+          center: [Number(item.lat), Number(item.lng)], zoom: 16, items: [selfItem], selectedKey: selfItem.key,
+          onPick: function () { ctx.navigate('directions', { cat: item.cat, id: item.id }); },
+          onFail: function () {
+            mapHost.replaceChildren(h('div', { class: 'map-fallback' }, icon('pin'), h('span', { text: '지도를 불러오지 못했어요. 아래 길찾기로 지도 앱에서 볼 수 있어요.' })));
+          }
+        });
+        ctx.map(minHandle);
+      } else if (placeLike) {
+        var nomap = h('div', { class: 'card-box v6-nomap' }, h('strong', { text: '위치' }), h('p', { text: item.address || item.district || '주소 정보 없음' }));
+        var extBtn = h('button', { type: 'button', class: 'btn-outline', text: '외부 지도에서 보기' });
+        extBtn.addEventListener('click', function () { ctx.navigate('directions', { cat: item.cat, id: item.id }); });
+        nomap.appendChild(extBtn);
+        root.appendChild(nomap);
       }
       root.appendChild(h('div', { class: 'detail-title', text: item.name }));
       var summary = data.summaryOf(item);

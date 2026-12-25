@@ -967,9 +967,14 @@
     var sort = p.sort === 'price' || p.sort === 'name' || p.sort === 'latest' ? p.sort : 'base';
     return { q: (p.q || '').trim(), budget: budget, sort: sort };
   }
+  /* V6.0: 결제수단이 실제로 확인된 업소에만 배지를 보여 준다 (확인 안 된 100% 도배 배지 제거) */
   function payPillText(payments) {
     if (payments && payments.labels && payments.labels.length) return payments.labels.slice(0, 2).join(' · ');
-    return '결제수단 확인 필요';
+    return '';
+  }
+  function payPill(payments) {
+    var t = payPillText(payments);
+    return t ? h('span', { class: 'pay-pill', text: t }) : null;
   }
   function pairOfRow(row) {
     if (!row || !row.menu) return null;
@@ -1048,7 +1053,7 @@
     } else {
       card.appendChild(h('p', { class: 'v41-sub shop-match-price' }, h('strong', { text: '가격 확인 필요' }), ' · 등록된 메뉴 정보 없음'));
     }
-    card.appendChild(h('div', { class: 'v41-pill-line' }, h('span', { class: 'pay-pill' + (payments && payments.labels && payments.labels.length ? '' : ' warn'), text: payPillText(payments) })));
+    var pillPay = payPill(payments); if (pillPay) card.appendChild(h('div', { class: 'v41-pill-line' }, pillPay));
     card.appendChild(h('p', { class: 'v41-sub', text: item.address || '' }));
     var acts = h('div', { class: 'btn-row shop-actions' });
     var det = mkBtn('상세 보기', 'btn-outline', function () { ctx.navigate('shopdetail', { cat: 'shops', id: item.id }); });
@@ -1245,7 +1250,7 @@
                 h('span', { class: 'cp-sep', text: '·' }),
                 h('span', { class: 'cp-val', text: (price === null || price === undefined) ? '가격 확인 필요' : U.won(price) })));
               card.appendChild(h('p', { class: 'compare-addr', text: '단위: ' + (menu && menu.unit ? menu.unit : '단위 미상') }));
-              card.appendChild(h('span', { class: 'pay-pill' + (pay.labels.length ? '' : ' warn'), text: payPillText(pay) }));
+              var pillCmp = payPill(pay); if (pillCmp) card.appendChild(pillCmp);
               card.appendChild(h('p', { class: 'compare-addr', text: it.address || '주소 정보 없음' }));
               if (U.validCoords(it.lat, it.lng)) {
                 var b1 = mkBtn('지도 보기', 'btn-outline', function () { api.close(); app.push('shopsMap', { q: it.name }); });
@@ -1317,7 +1322,7 @@
           ui.toast(on ? '관심 업소에 저장했어요' : '관심 업소에서 해제했어요');
         });
         card.appendChild(h('div', { class: 'v41-line' }, h('h2', { class: 'v41-name', text: item.name }), heart));
-        card.appendChild(h('div', { class: 'v41-pill-line' }, h('span', { class: 'pay-pill' + (pay.labels.length ? '' : ' warn'), text: payPillText(pay) })));
+        var pillCard = payPill(pay); if (pillCard) card.appendChild(h('div', { class: 'v41-pill-line' }, pillCard));
         card.appendChild(h('p', { class: 'v41-sub', text: [(low ? (low.name || '') + ' · ' + (low.price === null ? '가격 확인 필요' : U.won(low.price)) : '가격 정보 없음'), item.address].filter(Boolean).join('　') }));
         if (!hasAddr) card.appendChild(note('주소 정보가 없어 지도·길찾기·주소 복사를 제공하지 않아요.'));
         root.appendChild(card);
@@ -1366,7 +1371,7 @@
           root.appendChild(note('방문 전 가격과 영업 여부를 확인해 주세요. 가격이 확인되지 않은 메뉴는 무료로 보지 않아요.'));
         } else root.appendChild(note('등록된 메뉴 정보가 없어요.'));
         root.appendChild(h('h3', { class: 'sec-title', text: '결제수단' }));
-        root.appendChild(h('div', { class: 'v41-pill-line' }, h('span', { class: 'pay-pill' + (pay.labels.length ? '' : ' warn'), text: payPillText(pay) })));
+        var pillDetail = payPill(pay); if (pillDetail) root.appendChild(h('div', { class: 'v41-pill-line' }, pillDetail));
         root.appendChild(note('상품권에 따라 사용 범위가 달라요.'));
         root.appendChild(h('div', { class: 'rows' }, ui.row({ icon: 'list', title: '공식 사용처 확인', sub: '결제수단별 공식 사용처에서 검색해 확인', onClick: function () { openPaymentGuide(ctx, item, pay); } })));
         root.appendChild(h('div', { class: 'rows' }, ui.row({ icon: 'list', title: '원문 보기', sub: '행정안전부 착한가격업소 현황', onClick: function () { ctx.navigate('external', { url: 'https://www.data.go.kr/data/3045247/fileData.do', label: item.name + ' 원문' }); } })));

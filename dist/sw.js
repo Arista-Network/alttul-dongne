@@ -5,6 +5,7 @@
    v4-4: 웹 V4.1 — js/screens-v41.js 추가(알림 보강·개인화 복원·제도 매뉴얼·이용처·착한가격 비교/결제수단·공공시설 예약·에너지·행사 추천).
    v4-5: Android 관심 알림 브리지(GonggongmoaBridge.syncFavorites) 호출 복구·알림 권한 상태 읽기, 비교 시트 메뉴명 한 줄 처리, privacy.html 위치·알림 문구 정리, 앱 정보 버전 4.1.
    v4-6: 외주 V4.1 시안 그대로 전수 반영 — 홈(09)·관심(10·50~52)·개인 혜택(17)·착한가격(18·44·20)·공공시설 상세(21·48)·이용처(14~16·30~32·41·43)·매뉴얼(13·42)·에너지(22)·관심 키워드(38)·변경 내역(40)·관심 업소(39)·관심 소식 설정(55)·물품 대여(54)·알림 상태 문구(01~06·24~26·33~35·47·53)·설정(03)·개인정보(06)·Android 관심 알림 스위치(36), 외부 링크 Android WebView 이동 수정(window.open→location.href).
+   v6-0: V6.0 3탭(주변·혜택·관심) 전면 단순화 — 홈(통합검색·지역 칩·분류 칩·지도/목록·핀 미니 카드), 혜택 칩 1단(행사·강좌·지원금·공공시설·물품 대여·에너지·문화누리·스포츠·아이돌봄·직업훈련·매뉴얼·사업자·마감 임박), 관심 목록 1개, 설정(지역·내 조건·화면 모드·알림·앱 정보), 내 위치 확인 시트, 좌표 우선 외부 지도 링크, 다크 지도 필터. js/screens-v6.js·v6.css 추가.
    v5-0: V5.0 최종 통합 — 홈(장소나 시설 검색·주변 지도 카드·관심 소식 전체 보기·홈 편집/더 보기), 바로 찾기·마감 임박 혼합 목록(D03), 관심 소식 6주제 초안/취소(D07), 홈 편집(D08), 에너지 사용처 검색·지도(D09), 내 조건 초기화(D10), 착한가격 검색한 메뉴 기준·비교(D04·D17), 이용처 3분할 라우트(D02), 물품 대여 전국 안내(D12). js/screens-v5.js·v5.css 추가.
    v4-7: 지도를 OSM/Leaflet → 카카오맵 JavaScript SDK 로 교체(index.html CSP·dapi.kakao.com 스크립트, js/ui.js ui.mapView = kakao.maps.Map + CustomOverlay 초록 핀 xAnchor .5/yAnchor 1, v4.css .nk-pin·.nk-here). 앱 셸 프리캐시에서 로컬 Leaflet 제거(지도 타일·SDK는 외부 도메인이라 캐시하지 않음).
    화면(navigation)은 네트워크 우선, 실패하면 캐시된 index.html.
@@ -13,13 +14,14 @@
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
    https 배포에서만 등록된다(js/start.js 참고).
    푸시 페이로드: push-hub Worker 가 보낸 {title, body?, url?, tag?} JSON. */
-const CACHE = "dongnekok-v5-0";
+const CACHE = "dongnekok-v6-0";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./v4.css",
   "./v5.css",
+  "./v6.css",
   "./js/boot.js",
   "./js/util.js",
   "./js/store.js",
@@ -31,6 +33,7 @@ const ASSETS = [
   "./js/screens-v41.js",
   "./js/push.js",
   "./js/screens-v5.js",
+  "./js/screens-v6.js",
   "./js/app.js",
   "./js/start.js",
   "./fonts/Pretendard-Regular.woff2",
@@ -86,19 +89,18 @@ self.addEventListener("fetch", (event) => {
   const rel = "./" + url.pathname.slice(scope.pathname.length);
   if (!ASSETS.includes(rel) || rel === "./" || rel === "./index.html") return;
 
+  /* V6.0: 셸 자산도 네트워크 우선(최초 1회) — 온라인에서는 항상 새 버전을 받아 구캐시 혼합을 막고,
+     오프라인일 때만 캐시로 떨어진다. 캐시 이름이 바뀌면 activate 에서 구버전 캐시를 즉시 지운다. */
   event.respondWith(
-    caches.match(rel).then((hit) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(rel, copy));
-          }
-          return res;
-        })
-        .catch(() => hit || Response.error());
-      return hit || network;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(rel, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(rel).then((hit) => hit || Response.error()))
   );
 });
 

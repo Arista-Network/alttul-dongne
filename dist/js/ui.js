@@ -14,11 +14,11 @@
     rental: { label: '물품 대여', route: 'rental', icon: 'pin' },
     free: { label: '무료 이용', route: 'free', icon: 'pin' }
   };
+  /* V6.0: 하단 3탭 — 주변 · 혜택 · 관심 */
   ui.TABS = [
-    { key: 'home', label: '홈', icon: 'home', route: 'home' },
-    { key: 'map', label: '주변', icon: 'pin', route: 'map' },
-    { key: 'fav', label: '관심', icon: 'heart', route: 'fav' },
-    { key: 'menu', label: '전체 메뉴', icon: 'more', route: 'menu' }
+    { key: 'home', label: '주변', icon: 'pin', route: 'home' },
+    { key: 'benefits', label: '혜택', icon: 'tag', route: 'benefits' },
+    { key: 'fav', label: '관심', icon: 'heart', route: 'fav' }
   ];
 
   /* 카테고리 그림(벡터 자리 — 배포 전 라이선스 일러스트로 교체) */
@@ -257,11 +257,15 @@
       failed = true;
       if (opts.onFail) opts.onFail();
     }
-    if (!(window.kakao && window.kakao.maps && typeof window.kakao.maps.load === 'function')) {
-      /* SDK 미로드(오프라인·차단) → 기존 안내 문구로 폴백 */
-      fail();
-      return { map: null, markers: markers, destroy: function () { destroyed = true; } };
+    /* V6.0: SDK 스크립트(defer)가 아직 안 왔으면 잠깐 기다린다 — 첫 화면에서 지도가 바로 실패로 바뀌던 경쟁 조건 수정 */
+    var sdkTries = 50;
+    function whenSdk() {
+      if (destroyed || failed) return;
+      if (window.kakao && window.kakao.maps && typeof window.kakao.maps.load === 'function') { initMap(); return; }
+      if (--sdkTries <= 0) { fail(); return; }
+      setTimeout(whenSdk, 200);
     }
+    function initMap() {
     try {
       window.kakao.maps.load(function () {
         if (destroyed || failed) return;
@@ -331,6 +335,8 @@
     } catch (err) {
       fail();
     }
+    }
+    whenSdk();
     return {
       map: map, markers: markers,
       destroy: function () {
