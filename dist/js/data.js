@@ -95,7 +95,7 @@
       var r = rows[i] || {};
       var item;
       if (cat === 'shops') {
-        item = { cat: cat, id: String(r.id || i), name: r.name || '', address: r.address || '', region: r.region || '', district: r.district || '', badge: r.category || '착한가격업소', raw: r };
+        item = { cat: cat, id: String(r.id || i), name: r.name || '', address: r.address || '', region: r.region || '', district: r.district || '', badge: r.category || '착한가격업소', lat: r.lat, lng: r.lng, raw: r };
       } else if (cat === 'facilities' || cat === 'spaces') {
         item = { cat: 'facilities', id: String(r.id || i), name: r.name || '', address: r.address || '', region: r.region || '', district: r.district || '', badge: r.category || '공공시설', lat: r.lat, lng: r.lng, raw: r };
       } else if (cat === 'parking' || cat === 'toilets') {

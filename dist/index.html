@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' https://push-hub.joowoopyung.workers.dev; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://dapi.kakao.com https://*.kakaocdn.net https://*.daumcdn.net; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-hOMd+Dhp2F5DIE1FLRBnLXtb7tSSEC8PtoDU2BkpGr4='; img-src 'self' data: https://*.daumcdn.net https://*.kakaocdn.net https://*.kakao.com https://dapi.kakao.com; font-src 'self'; connect-src 'self' https://push-hub.joowoopyung.workers.dev https://dapi.kakao.com https://*.kakao.com https://*.daumcdn.net; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-src 'self';">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
@@ -21,10 +21,9 @@
   <meta property="og:image" content="https://gonggongmoa-kr.pages.dev/goodprice/icon-512.png">
   <meta name="twitter:card" content="summary">
   <title>동네콕</title>
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="v4.css">
   <script src="js/boot.js"></script>
-  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=e947be3d1cd7a6ecfbcc60cc9b5a0c78&autoload=false" defer></script>
   <script src="js/util.js" defer></script>
   <script src="js/store.js" defer></script>
   <script src="js/data.js" defer></script>
