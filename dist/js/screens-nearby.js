@@ -424,13 +424,13 @@
       return root;
     });
   }
+  /* V6.0: 상세·카드에서 관심은 그 자리에서 바로 켜고 끈다 (저장 확인 화면을 거치지 않음) */
   function toggleFav(ctx, item, cat, id) {
     var entry = NK.favEntry(item);
-    if (store.isSaved(entry)) { ctx.navigate('unsave', { cat: cat, id: id }); return; }
-    store.toggleFavorite(entry);
+    var on = store.toggleFavorite(entry);
     store.vibrate(12);
-    ui.toast('관심에 저장했어요');
-    ctx.navigate('saved', { cat: cat, id: id });
+    ui.toast(on ? '관심에 저장했어요' : '관심에서 해제했어요');
+    if (app.refresh) app.refresh();
   }
   NK.toggleFav = toggleFav;
   S.pin = function (ctx) { return pinScreen(ctx, ctx.params.cat || 'facilities'); };
