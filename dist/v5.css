@@ -1,0 +1,32 @@
+/* 동네콕 V5.0 — 15px 기준(v4.css) 유지 위에 V5 통합 레이아웃용 최소 스타일 추가 */
+/* 홈: 장소나 시설 검색 행 · 주변 지도 카드 · 관심 소식 전체 보기 */
+.v5-search-row { margin: 2px 0 6px; background: var(--chip-bg); }
+.v5-search-row .row-title { font-weight: 800; }
+.v5-home-map { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 94px; margin: 10px 0 4px; padding: 12px 14px; border-radius: var(--radius); background: linear-gradient(135deg, var(--soft) 0%, var(--chip-bg) 100%); text-align: left; }
+.v5-home-map-art { width: 58px; height: 58px; border-radius: 16px; background: var(--surface); color: var(--accent); display: grid; place-items: center; flex: none; box-shadow: var(--shadow); }
+.v5-home-map-art svg { width: 30px; height: 30px; }
+.v5-home-map-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v5-home-map-main strong { font-size: 1.04rem; font-weight: 800; }
+.v5-home-map-main span { font-size: .88rem; color: var(--sub); font-weight: 650; }
+.v5-home-map .chev { color: #98a1b2; width: 18px; height: 18px; }
+.v5-news-all { display: inline-flex; min-height: 44px; align-items: center; margin-top: 2px; font-weight: 750; }
+/* 마감 임박 혼합 목록 (D03) */
+.deadline-row .row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pill-tag.v5-owner { font-size: .76rem; padding: 3px 8px; border-radius: 8px; background: var(--badge-shops-bg); color: var(--badge-shops-ink); font-weight: 750; }
+/* 착한가격 검색한 메뉴 기준 (D04) */
+.shop-match-price strong { font-size: 1rem; font-weight: 800; color: var(--ink); }
+.shop-match-price { color: var(--sub); }
+/* 검색 필드가 행 안에 들어갈 때 */
+.field-row .search-field.grow { flex: 1; min-width: 0; margin: 4px 0; }
+.field-row .link-inline { flex: none; min-height: 48px; padding: 0 10px; display: inline-flex; align-items: center; font-weight: 750; }
+/* 비교 시트의 단위·주소 줄 */
+.compare-card .compare-addr { font-size: .84rem; color: var(--sub); margin: 0; line-height: 1.35; word-break: keep-all; }
+/* 소식 순서의 위/아래 버튼 */
+.order-row .step-btn { min-height: 46px; padding: 0 10px; border: 1px solid var(--border); border-radius: 12px; font-size: .86rem; font-weight: 700; background: var(--surface); flex: none; }
+/* 큰 글자에서 검색 행과 지도 카드가 넘치지 않게 */
+html[data-font="huge"] .field-row { flex-wrap: wrap; }
+html[data-font="huge"] .field-row .link-inline { min-height: 44px; }
+html[data-font="huge"] .v5-home-map { min-height: 110px; }
+
+.v5-region-acts { margin: 0; gap: 6px; }
+.v5-region-acts .link-inline { min-height: 40px; display: inline-flex; align-items: center; font-weight: 750; }

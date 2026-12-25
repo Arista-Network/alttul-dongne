@@ -7,7 +7,7 @@
     conditions: 'gonggongmoa:support-conditions', night: 'gonggongmoa:night',
     home: 'dongnekok:v4:home', map: 'dongnekok:v4:map', news: 'dongnekok:v4:news', font: 'dongnekok:v4:font',
     recent: 'dongnekok:v4:recent', vibrate: 'dongnekok:v4:vibrate', started: 'dongnekok:v4:started', filter: 'dongnekok:v4:filter',
-    compare: 'dongnekok:v4:compare', seenRev: 'dongnekok:v4:seen-benefit-rev'
+    compare: 'dongnekok:v4:compare', compareV5: 'dongnekok:v5:compare', seenRev: 'dongnekok:v4:seen-benefit-rev'
   };
   var PROVINCES = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
   var FULL = { '서울': '서울특별시', '부산': '부산광역시', '대구': '대구광역시', '인천': '인천광역시', '광주': '광주광역시', '대전': '대전광역시', '울산': '울산광역시', '세종': '세종특별자치시', '경기': '경기도', '강원': '강원특별자치도', '충북': '충청북도', '충남': '충청남도', '전북': '전북특별자치도', '전남': '전라남도', '경북': '경상북도', '경남': '경상남도', '제주': '제주특별자치도' };
@@ -141,20 +141,36 @@
     readMapExpanded: function () { var raw = readJSON(K.map, null); return !raw || raw.expanded !== false; },
     saveMapExpanded: function (expanded) { writeJSON(K.map, { expanded: Boolean(expanded) }); },
 
-    /* ── 관심 소식 설정 ── */
-    NEWS_TOPICS: ['events', 'classes', 'support', 'facilities'],
+    /* ── 관심 소식 설정 (V5: 6주제 — 행사·강좌 분리 유지 + 착한가격·주차장 복원) ──
+       기존 dongnekok:v4:news 키는 그대로 읽는다. 신규 두 주제는 값이 없으면 미선택이다.
+       구 통합 '행사·강좌' 값이 있으면 그 자리에서 events, classes 순으로 펼쳐 중복을 없앤다. */
+    NEWS_TOPICS: ['events', 'classes', 'support', 'facilities', 'shops', 'parking'],
+    NEWS_OLD_COMBO: { '행사·강좌': ['events', 'classes'], '행사강좌': ['events', 'classes'], 'eventsclasses': ['events', 'classes'], 'events+classes': ['events', 'classes'], 'events_classes': ['events', 'classes'], 'events_classes_all': ['events', 'classes'] },
+    _expandNewsList: function (list) {
+      var out = [];
+      (Array.isArray(list) ? list : []).forEach(function (t) {
+        var combo = store.NEWS_OLD_COMBO[t];
+        if (combo) { combo.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); return; }
+        if (store.NEWS_TOPICS.indexOf(t) > -1 && out.indexOf(t) < 0) out.push(t);
+      });
+      return out;
+    },
     readNews: function () {
       var raw = readJSON(K.news, null);
       if (!raw || typeof raw !== 'object') return { configured: false, topics: ['events', 'classes', 'support'], order: ['events', 'classes', 'support'], show: true };
-      var topics = Array.isArray(raw.topics) ? raw.topics.filter(function (t) { return store.NEWS_TOPICS.indexOf(t) > -1; }) : [];
-      var order = Array.isArray(raw.order) ? raw.order.filter(function (t) { return store.NEWS_TOPICS.indexOf(t) > -1; }) : [];
+      var topics = store._expandNewsList(raw.topics);
+      var order = store._expandNewsList(raw.order);
+      /* 순서 배열에 없지만 선택된 주제는 NEWS_TOPICS 순서로 뒤에 붙인다 */
       store.NEWS_TOPICS.forEach(function (t) { if (topics.indexOf(t) > -1 && order.indexOf(t) < 0) order.push(t); });
+      /* 선택되지 않은 주제는 순서에서 뺀다 */
+      order = order.filter(function (t) { return topics.indexOf(t) > -1; });
       return { configured: true, topics: topics, order: order, show: raw.show !== false };
     },
     saveNews: function (prefs) {
-      var unique = [];
-      store.NEWS_TOPICS.forEach(function (t) { if (prefs.order.indexOf(t) > -1) unique.push(t); });
-      writeJSON(K.news, { topics: prefs.topics.slice(), order: unique, show: Boolean(prefs.show) });
+      var topics = store._expandNewsList(prefs.topics);
+      var order = store._expandNewsList(prefs.order).filter(function (t) { return topics.indexOf(t) > -1; });
+      store.NEWS_TOPICS.forEach(function (t) { if (topics.indexOf(t) > -1 && order.indexOf(t) < 0) order.push(t); });
+      writeJSON(K.news, { topics: topics, order: order, show: Boolean(prefs.show) });
     },
 
     /* ── 글자 크기 ── */
@@ -300,19 +316,69 @@
       return parts.join(' · ');
     },
 
-    /* ── V4.1: 착한가격 비교(최대 2곳) ── */
-    readCompare: function () {
-      var raw = readJSON(K.compare, []);
-      return Array.isArray(raw) ? raw.filter(function (id) { return typeof id === 'string'; }).slice(0, 2) : [];
+    /* ── V5: 착한가격 비교 — 불변 묶음 2개 {shopId, menuId, menuLabel, unit, price, asOf} ──
+       새 키 dongnekok:v5:compare. 기존 dongnekok:v4:compare(문자열 shopId 2개)는 첫 읽기 때 1회 이관하고
+       기존 키는 지우지 않는다(롤백용). 이관 항목은 menuId 'legacy:<shopId>' · menuLabel '대표 메뉴'로 표시한다. */
+    _cleanPair: function (p) {
+      if (!p || typeof p !== 'object' || !p.shopId) return null;
+      var price = p.price; price = (price === null || price === undefined || price === '') ? null : Number(price);
+      if (price !== null && !isFinite(price)) price = null;
+      return {
+        shopId: String(p.shopId), menuId: String(p.menuId || ('legacy:' + p.shopId)),
+        menuLabel: String(p.menuLabel || '대표 메뉴'), unit: p.unit ? String(p.unit) : null,
+        price: price, asOf: String(p.asOf || '')
+      };
     },
-    toggleCompare: function (id) {
-      var list = store.readCompare();
-      var at = list.indexOf(String(id));
-      if (at > -1) { list.splice(at, 1); writeJSON(K.compare, list); return { ok: true, on: false }; }
+    readComparePairs: function () {
+      var raw = readJSON(K.compareV5, null);
+      if (!Array.isArray(raw)) {
+        /* 1회 이관: v4 shopId 배열 → 불변 묶음 */
+        var old = readJSON(K.compare, []);
+        var pairs = [];
+        if (Array.isArray(old)) old.forEach(function (id) {
+          if (typeof id === 'string' && id && !pairs.some(function (x) { return x.shopId === id; })) pairs.push({ shopId: id, menuId: 'legacy:' + id, menuLabel: '대표 메뉴', unit: null, price: null, asOf: '' });
+        });
+        pairs = pairs.slice(0, 2);
+        if (old !== null && old !== undefined) writeJSON(K.compareV5, pairs);
+        return pairs;
+      }
+      var out = [];
+      raw.forEach(function (p) { var c = store._cleanPair(p); if (c && !out.some(function (x) { return x.shopId === c.shopId; })) out.push(c); });
+      return out.slice(0, 2);
+    },
+    writeComparePairs: function (list) { writeJSON(K.compareV5, (list || []).map(store._cleanPair).filter(Boolean).slice(0, 2)); },
+    /* 같은 업소가 이미 있으면 {replaced, sameMenu}를 알려 준다. 세 번째 업소는 거절(기존 유지). */
+    addComparePair: function (pair) {
+      var p = store._cleanPair(pair);
+      if (!p) return { ok: false, on: false };
+      var list = store.readComparePairs();
+      var at = -1; for (var i = 0; i < list.length; i++) if (list[i].shopId === p.shopId) { at = i; break; }
+      if (at > -1) {
+        if (list[at].menuId === p.menuId) return { ok: true, on: true, same: true };
+        list[at] = p; store.writeComparePairs(list); return { ok: true, on: true, replaced: true };
+      }
       if (list.length >= 2) return { ok: false, on: false, full: true };
-      list.push(String(id)); writeJSON(K.compare, list); return { ok: true, on: true };
+      list.push(p); store.writeComparePairs(list); return { ok: true, on: true };
     },
-    clearCompare: function () { writeJSON(K.compare, []); },
+    removeCompareShop: function (shopId) {
+      var sid = String(shopId);
+      var list = store.readComparePairs().filter(function (p) { return p.shopId !== sid; });
+      store.writeComparePairs(list); return list;
+    },
+    clearComparePairs: function () { store.writeComparePairs([]); },
+    /* 이전 화면 호환: shopId 목록으로 읽고, 예전 toggleCompare는 불변 묶음에 대표 메뉴(가격 미상)로 담는다 */
+    readCompare: function () { return store.readComparePairs().map(function (p) { return p.shopId; }); },
+    toggleCompare: function (id, pairExtra) {
+      var sid = String(id);
+      var list = store.readComparePairs();
+      var at = -1; for (var i = 0; i < list.length; i++) if (list[i].shopId === sid) { at = i; break; }
+      if (at > -1) { list.splice(at, 1); store.writeComparePairs(list); return { ok: true, on: false }; }
+      if (list.length >= 2) return { ok: false, on: false, full: true };
+      var extra = pairExtra || {};
+      list.push({ shopId: sid, menuId: extra.menuId || ('legacy:' + sid), menuLabel: extra.menuLabel || '대표 메뉴', unit: extra.unit || null, price: extra.price === undefined ? null : extra.price, asOf: extra.asOf || '' });
+      store.writeComparePairs(list); return { ok: true, on: true };
+    },
+    clearCompare: function () { store.clearComparePairs(); },
 
     /* ── V4.1: 착한가격 관심 업소 (goodprice:favorites 호환) ── */
     readGoodpriceFavorites: function () {

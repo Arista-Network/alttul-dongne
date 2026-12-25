@@ -478,6 +478,8 @@
     return '접수 중';
   }
   data.classStatus = classStatus;
+  /* V5: 관심 소식 6개 분류 화면에서 주제별 목록을 직접 조회 */
+  data.topicNews = function (topic) { return buildTopic(topic); };
 
   /* ── 상세 찾기 ── */
   data.findItem = function (cat, id) {
@@ -631,6 +633,149 @@
     if (!(onnuri && (onnuri.digital || onnuri.paper))) unconfirmed.push({ name: '온누리상품권', url: ONNURI_STORES });
     return { labels: labels, unconfirmed: unconfirmed.filter(function (u) { return u.url; }) };
   }
+  /* ══ V5.0: 착한가격 '검색한 메뉴' 기준 (D04) · 마감 임박 혼합 목록 (D03) · 지도 상태 (D17/R06) ══ */
+  function v5norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  data.normText = v5norm;
+  var menuCache = new Map();
+  /* 매장별 메뉴 인덱스: menuId = shopId + ':' + 정규화(메뉴명) + ':' + 단위(없으면 빈값) */
+  data.shopMenus = function (item) {
+    var r = (item && item.raw) || item || {};
+    var sid = String(r.id || (item && item.id) || '');
+    var key = 'shopmenus:' + sid;
+    if (menuCache.has(key)) return menuCache.get(key);
+    var out = [], used = {};
+    (Array.isArray(r.menus) ? r.menus : []).forEach(function (m) {
+      if (!m) return;
+      var name = String(m.name || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      var p = Number(m.price);
+      var price = (m.price === null || m.price === undefined || m.price === '' || !isFinite(p) || p <= 0) ? null : p;
+      var unit = m.unit ? String(m.unit) : null;
+      var base = sid + ':' + v5norm(name) + ':' + (unit || '');
+      var id = base, n = 2;
+      while (used[id]) { id = base + '#' + n; n++; }
+      used[id] = 1;
+      out.push({ menuId: id, name: name, norm: v5norm(name), unit: unit, price: price, rawPrice: m.rawPrice || (price === null ? '' : String(price)) });
+    });
+    menuCache.set(key, out);
+    return out;
+  };
+  data.shopMenuById = function (item, menuId) {
+    var id = String(menuId || '');
+    var menus = data.shopMenus(item);
+    return menus.filter(function (m) { return m.menuId === id; })[0] || null;
+  };
+  data.shopLowestMenu = function (item) {
+    var menus = data.shopMenus(item);
+    var best = null;
+    menus.forEach(function (m) { if (m.price !== null && (best === null || m.price < best.price || (m.price === best.price && m.menuId < best.menuId))) best = m; });
+    if (!best && menus.length) best = menus[0];
+    return best;
+  };
+  /* 검색·예산·정렬·매장 중복 제거를 상한 적용 전에 끝낸다. rows: {item, menu, menus, match, distance, asOf} */
+  data.searchShops = function (qRaw, opts) {
+    opts = opts || {};
+    var q = v5norm(qRaw);
+    var budget = Number(opts.budget || 0); if (!isFinite(budget) || budget < 0) budget = 0;
+    var sort = opts.sort || 'base';
+    var center = opts.center || null, hasGps = Boolean(opts.hasGps);
+    return data.places('shops', {}).then(function (res) {
+      var meta = (res.payload && res.payload.meta) || {};
+      var asOf = String(meta.referenceDate || meta.checkedDate || meta.reference || '');
+      var rows = [];
+      res.items.forEach(function (item) {
+        var menus = data.shopMenus(item);
+        var match = 'none', cands = [];
+        if (q) {
+          if (v5norm(item.name).indexOf(q) > -1) { match = 'shop'; cands = menus.slice(); }
+          else { match = 'menu'; cands = menus.filter(function (m) { return m.norm.indexOf(q) > -1; }); if (!cands.length) return; }
+        } else { cands = menus.slice(); }
+        if (budget > 0) cands = cands.filter(function (m) { return m.price !== null && m.price <= budget; });
+        if (!cands.length) {
+          /* 메뉴가 없는 매장은 조건 없는 전체 목록에서만 '가격 확인 필요'로 보인다 */
+          if (q || budget > 0) return;
+        }
+        cands.sort(function (a, b) {
+          if (a.price === null && b.price === null) return a.menuId < b.menuId ? -1 : 1;
+          if (a.price === null) return 1; if (b.price === null) return -1;
+          if (a.price !== b.price) return a.price - b.price;
+          return a.menuId < b.menuId ? -1 : (a.menuId > b.menuId ? 1 : 0);
+        });
+        var distance = center && hasCoords(item) ? U.dist(center[0], center[1], Number(item.lat), Number(item.lng)) : null;
+        rows.push({ item: item, menu: cands[0] || null, menus: cands, match: match, distance: distance, asOf: asOf });
+      });
+      function byName(a, b) { return a.item.name.localeCompare(b.item.name, 'ko') || (a.item.id < b.item.id ? -1 : 1); }
+      if (sort === 'price') {
+        rows.sort(function (a, b) {
+          var pa = a.menu && a.menu.price !== null ? a.menu.price : null, pb = b.menu && b.menu.price !== null ? b.menu.price : null;
+          if (pa === null && pb === null) return byName(a, b);
+          if (pa === null) return 1; if (pb === null) return -1;
+          if (pa !== pb) return pa - pb;
+          return byName(a, b);
+        });
+      } else if (sort === 'name') rows.sort(byName);
+      else if (sort === 'latest') rows.sort(function (a, b) { return String(b.item.raw.reference || '').localeCompare(String(a.item.raw.reference || '')) || byName(a, b); });
+      else if (center && hasGps) rows.sort(function (a, b) { return (a.distance === null ? Infinity : a.distance) - (b.distance === null ? Infinity : b.distance) || byName(a, b); });
+      else rows.sort(byName);
+      return { rows: rows, total: rows.length, asOf: asOf, center: center, hasGps: hasGps };
+    });
+  };
+
+  /* 지도 상태: full(전량 좌표) / partial(일부) / none(좌표 없음) */
+  data.mapState = function (items) {
+    var total = (items || []).filter(Boolean).length, withCoords = 0;
+    (items || []).forEach(function (it) { if (it && hasCoords(it)) withCoords++; });
+    return { state: withCoords === 0 ? 'none' : (withCoords === total ? 'full' : 'partial'), withCoords: withCoords, total: total };
+  };
+
+  /* 마감 임박 혼합 목록 (D03): 개인(gov24) + 사업자·기관(business, training).
+     확정 마감일이 있고 현재 모집 중인 건만. 날짜 오름차순 → key 오름차순.
+     training 의 end 는 모집 마감이 아니라 훈련 종료일이므로 deadlineLabel 로 구분한다. */
+  data.deadlines = function () {
+    var tday = today();
+    function bizSub(r, d) { return [d === 0 ? '오늘 마감' : '마감 ' + d + '일 남음', r.agency || r.ministry || ''].filter(Boolean).join(' · '); }
+    var jobs = [
+      data.scoped('gov24', {}).then(function (res) {
+        var out = [];
+        res.items.forEach(function (it) {
+          var r = it.raw || {};
+          if (r.status === 'close' || r.status === 'always') return;
+          var d = U.dday(r.endDate);
+          if (d === null || d < 0) return;
+          out.push({ key: 'gov24:' + it.id, owner: 'person', ownerLabel: '개인', kind: 'gov24', title: it.name, endDate: r.endDate, dday: d, deadlineLabel: '마감', sub: [data.gov24Deadline(r), r.org].filter(Boolean).join(' · '), org: r.org || '', route: 'benefit', params: { cat: 'gov24', id: it.id } });
+        });
+        return out;
+      }).catch(function () { return []; }),
+      data.scoped('business', {}).then(function (res) {
+        var out = [];
+        res.items.forEach(function (it) {
+          var r = it.raw || {};
+          if (!r.end || r.end < tday) return;
+          if (/취소|중단|폐지/.test(String(r.title || '') + String(r.status || ''))) return;
+          var d = U.dday(r.end);
+          out.push({ key: 'business:' + it.id, owner: 'biz', ownerLabel: '사업자·기관', kind: 'business', title: it.name, endDate: r.end, dday: d, deadlineLabel: '마감', sub: bizSub(r, d), org: r.agency || r.ministry || '', route: 'bizdetail', params: { cat: 'business', id: it.id } });
+        });
+        return out;
+      }).catch(function () { return []; }),
+      data.scoped('training', {}).then(function (res) {
+        var out = [];
+        res.items.forEach(function (it) {
+          var r = it.raw || {};
+          if (r.status !== '모집중' || !r.end || r.end < tday) return;
+          var d = U.dday(r.end);
+          out.push({ key: 'training:' + it.id, owner: 'biz', ownerLabel: '사업자·기관', kind: 'training', title: it.name, endDate: r.end, dday: d, deadlineLabel: '훈련 종료', sub: ['훈련 종료 ' + (d === 0 ? '오늘' : 'D-' + d), r.institution].filter(Boolean).join(' · '), org: r.institution || '', route: 'bizdetail', params: { cat: 'training', id: it.id } });
+        });
+        return out;
+      }).catch(function () { return []; })
+    ];
+    return Promise.all(jobs).then(function (lists) {
+      var all = [];
+      lists.forEach(function (l) { all = all.concat(l || []); });
+      all.sort(function (a, b) { if (a.endDate !== b.endDate) return a.endDate < b.endDate ? -1 : 1; return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0); });
+      return all;
+    });
+  };
+
   data.shopPayments = function (shop) {
     return data.loadPayments().then(function (p) { lastPayments = p; return computeShopPayments(p, shop); })
       .catch(function () { return { labels: [], unconfirmed: [{ name: '온누리상품권', url: ONNURI_STORES }] }; });

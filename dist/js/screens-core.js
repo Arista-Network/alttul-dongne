@@ -376,6 +376,8 @@
       var q = field.value.trim();
       if (!q) return;
       store.addRecent(q);
+      /* V5: 뒤로 돌아올 때 검색어가 남아 있도록 현재 검색 화면 params를 바꿔 두고 결과를 연다 */
+      ctx.replace('search', { q: q });
       ctx.navigate('results', { q: q });
     };
     var live = U.debounce(function () { if (field.value.trim().length >= 2) submit(); }, 250);

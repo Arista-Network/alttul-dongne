@@ -156,8 +156,8 @@
           h('h3', { text: '다른 지역도 찾아볼까요?' }),
           h('p', { text: '공유누리에서 전국 대여 물품을 확인하세요.' }),
           (function () {
-            var b = h('button', { type: 'button', class: 'btn-outline', text: '전국 물품 대여 검색 ↗' });
-            b.addEventListener('click', function () { ctx.navigate('external', { url: 'https://www.eshare.go.kr/UserPortal/adv/unifdSearch/UnifiedSearchMainView.do', label: '공유누리 전국 물품 검색' }); });
+            var b = h('button', { type: 'button', class: 'btn-outline', text: '공유누리 전국 물품 대여 검색 ↗' });
+            b.addEventListener('click', function () { ctx.navigate('rentalAll', {}); });
             return b;
           })()));
       }

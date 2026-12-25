@@ -22,7 +22,14 @@
     facilitiesMap: '공공시설 지도', rental: '물품 대여', rentalMap: '물품 대여 지도', energy: '에너지바우처', energyMap: '에너지바우처 지도',
     spaces: '무료 공간 대관', spacesMap: '무료 공간 대관 지도', detail: '장소 상세', parkdetail: '주차장 상세', toiletdetail: '화장실 상세',
     shopdetail: '착한가격 상세', rentdetail: '물품 대여 상세', energydetail: '에너지바우처 상세', spacedetail: '공간 대관 상세',
-    lesson: '강좌 상세', event: '행사 상세', benefit: '지원사업 상세', bizdetail: '지원 공고 상세', share: '공유하기'
+    lesson: '강좌 상세', event: '행사 상세', benefit: '지원사업 상세', bizdetail: '지원 공고 상세', share: '공유하기',
+    /* V5.0 라우트 */
+    prefs: '관심 소식 설정', changes: '혜택 변경 내역', deadlines: '마감 임박 혜택', care: '아이돌봄 제공기관', culture: '문화누리카드 이용처', sports: '스포츠강좌 시설',
+    careMap: '아이돌봄 지도', cultureMap: '문화누리 지도', sportsMap: '스포츠강좌 지도', carePins: '아이돌봄 지도', culturePins: '문화누리 지도', sportsPins: '스포츠강좌 지도',
+    place: '이용처 상세', cultureDetail: '이용처 상세', sportsDetail: '이용처 상세', govYouth: '전체 청년 사업', govMine: '개인 혜택', govToday: '개인 혜택',
+    favShop: '관심 업소', places: '저장한 장소', directoryFav: '저장한 이용처', manualDetail: '제도 상세', rentalAll: '전국 대여 안내',
+    filtersShop: '업소 상세 필터', addressSearch: '외부 지도 검색', shopPins: '착한가격 지도', shopMatch: '착한가격 업소', menuFirst: '착한가격 업소', shopSelection: '착한가격 업소',
+    energyFilter: '사용처 필터', android: '관심 혜택 알림', permissions: '알림 허용 방법', mainGps: '동네콕', newsOff: '동네콕', mainNoFeed: '동네콕', changedRegion: '지역 변경 확인', limits: '표시 한도 안내', compare: '선택한 업소 비교'
   };
   var ROOT_OF = { home: 'home', map: 'map', fav: 'fav', menu: 'menu' };
   var state = app.state = { tab: 'home', stacks: { home: [], map: [], fav: [], menu: [] }, sheet: null, pendingSheet: null };
@@ -267,6 +274,38 @@
     }
     if (r === 'providers') return { route: 'support', params: p };
     if (r === 'free') return { route: 'free', params: p };
+    /* ── V5.0 legacy 별칭 (구 딥링크·알림 링크 보존) ── */
+    if (r === 'use') { var uk = p.k || 'childcare'; return { route: uk === 'culture' ? 'culture' : (uk === 'sports' ? 'sports' : 'care'), params: p.q ? { q: p.q } : {} }; }
+    if (r === 'usemap') { var umk = p.k || 'childcare'; return { route: umk === 'culture' ? 'cultureMap' : (umk === 'sports' ? 'sportsMap' : 'careMap'), params: p.q ? { q: p.q } : {} }; }
+    if (r === 'usedetail') {
+      var udk = p.k || 'childcare';
+      return { route: udk === 'culture' ? 'cultureDetail' : (udk === 'sports' ? 'sportsDetail' : 'place'), params: { id: p.id || '' } };
+    }
+    if (r === 'newsprefs') return { route: 'prefs', params: p };
+    if (r === 'conditions') return { route: 'situation', params: p };
+    if (r === 'benefitalerts') return { route: 'changes', params: p };
+    if (r === 'favshops') return { route: 'favShop', params: p };
+    if (r === 'favplace') return { route: 'places', params: p };
+    if (r === 'manualdetail') return { route: 'manualDetail', params: p };
+    if (r === 'androidnotify') return { route: 'android', params: p };
+    if (r === 'permissionguide') return { route: 'permissions', params: p };
+    if (r === 'rentalhome') return { route: 'rental', params: p };
+    if (r === 'shopMatch' || r === 'menuFirst' || r === 'shopSelection') return { route: 'shops', params: p };
+    if (r === 'shopCost') return { route: 'shops', params: { q: p.q || '', budget: p.budget || '6500', sort: p.sort || '' } };
+    if (r === 'govMine') return { route: 'gov', params: { match: 'mine', q: p.q || '', sort: p.sort || '' } };
+    if (r === 'govToday') return { route: 'gov', params: { match: 'urgent', q: p.q || '', sort: p.sort || '' } };
+    if (r === 'mainGps' || r === 'newsOff' || r === 'mainNoFeed') return { route: 'home', params: {} };
+    if (r === 'shopGeo' || r === 'shopSecond' || r === 'shopThird') return { route: 'shopdetail', params: { id: p.id || '', cat: 'shops' } };
+    if (r === 'energyNoGeo' || r === 'mapOnly') return { route: 'energyMap', params: p };
+    if (r === 'energySearch' || r === 'energyEmpty') return { route: 'energy', params: p };
+    if (r === 'partial' || r === 'noLocation') return { route: 'map', params: p };
+    if (r === 'changedRegion') return { route: 'region', params: p };
+    if (r === 'prefsOff' || r === 'topicSix') return { route: 'prefs', params: p };
+    if (r === 'editLimit' || r === 'editShort' || r === 'editFree') return { route: 'edit', params: p };
+    if (r === 'youthEmpty') return { route: 'youth', params: p };
+    if (r === 'directoryEmpty') return { route: 'care', params: {} };
+    if (r === 'noContact') return { route: 'place', params: p };
+    if (r === 'fav') return { route: 'fav', params: p };
     return { route: r, params: p };
   }
   function boot() {
