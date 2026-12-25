@@ -677,7 +677,9 @@
       var favs = store.readFavorites();
       var shopIds = store.shopFavoriteIds ? store.shopFavoriteIds() : [];
       var entries = [];
-      favs.forEach(function (f) { entries.push({ type: 'fav', f: f, name: f.name || '(이름 없는 항목)', kind: favKindLabel(f) }); });
+      /* 착한가격 관심 업소는 readFavorites(source:'shops') 와 goodprice:favorites 둘 다에 들어가므로
+         업소는 아래 shopIds 목록에서만 한 번 그린다 (중복 방지) */
+      favs.forEach(function (f) { if (f.source === 'shops') return; entries.push({ type: 'fav', f: f, name: f.name || '(이름 없는 항목)', kind: favKindLabel(f) }); });
       head.textContent = '저장한 항목 (' + (entries.length + shopIds.length) + ')';
       if (!entries.length && !shopIds.length) {
         list.appendChild(pageState('heart', '아직 저장한 항목이 없어요', '장소·업소 상세에서 관심을 누르면 여기에 모여요.', [
