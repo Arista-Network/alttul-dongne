@@ -328,6 +328,8 @@
       else info = { route: 'home', params: {} };
     } else { var raw = info; info = legacy(info); if (raw.route === 'start') info = { route: 'start', params: info.params || {} }; }
     var route = info.route;
+    /* V6.0: 지역이 이미 있으면 #start 는 다시 보여 주지 않는다 (최초 1회만) */
+    if (route === 'start' && !store.isFirstRun()) { route = 'home'; info.params = {}; }
     if (route !== 'start' && !NK.screens[route]) { route = 'home'; info.params = {}; }
     var tabKey = ROOT_OF[route] ? route : (BENEFIT_ROUTES.indexOf(route) > -1 ? 'benefits' : 'home');
     state.tab = tabKey;

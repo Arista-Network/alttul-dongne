@@ -336,7 +336,16 @@
       fail();
     }
     }
-    whenSdk();
+    /* V6.0: 화면이 문서에 붙기 전(로딩 상태)에 지도를 만들면 컨테이너 크기가 0 이라 중심·핀 계산이 어긋난다.
+       (두 번째 렌더부터 SDK 가 이미 로드돼 콜백이 동기 실행되어 드러난 문제) 문서에 붙은 뒤에 만든다. */
+    var attachTries = 200;
+    function whenAttached() {
+      if (destroyed || failed) return;
+      if (el.isConnected) { whenSdk(); return; }
+      if (--attachTries <= 0) { fail(); return; }
+      setTimeout(whenAttached, 30);
+    }
+    whenAttached();
     return {
       map: map, markers: markers,
       destroy: function () {
