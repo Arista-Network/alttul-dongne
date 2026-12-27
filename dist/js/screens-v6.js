@@ -133,6 +133,16 @@
   }
 
   function openLocate() { app.openSheet('v6locate'); }
+  /* v6.1: 받침에 맞는 조사 — '으로'/'로' (경기도 군포시로, 가평군으로) */
+  function josaRo(word) {
+    var s = String(word || '').trim();
+    if (!s) return '로';
+    var c = s.charCodeAt(s.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return '로';
+    var jong = (c - 0xAC00) % 28;
+    return (jong === 0 || jong === 8) ? '로' : '으로';
+  }
+  function withRo(word) { var s = String(word || '').trim(); return s ? s + josaRo(s) : s; }
 
   function homeView(ctx) {
     var p = ctx.params || {};
@@ -141,14 +151,10 @@
     ctx.chrome({ brand: true, title: '동네콕', back: false });
     var root = h('div', { class: 'v6-home' });
 
-    /* 현재 지역 칩 (1탭 변경) */
-    var regionChip = h('button', { type: 'button', class: 'v6-region-chip', aria: { label: '지역 변경 ' + store.regionLabel() } },
-      icon('pin'), h('span', { class: 'v6-region-name', text: store.regionLabel() }), h('span', { class: 'v6-region-sub', text: store.place ? '내 위치 주변' : '변경' }), icon('down'));
-    regionChip.addEventListener('click', function () { ctx.navigate('region'); });
-    root.appendChild(regionChip);
+    /* v6.1: 상단 헤더의 '지역 ⌄' 버튼 하나만 남긴다(본문 지역 칩 중복 제거로 공간 확보) */
 
     /* 통합검색 1개 */
-    var field = h('input', { type: 'search', placeholder: '주차장·화장실·착한가격·행사·혜택 다 찾기', attrs: { 'aria-label': '통합 검색', enterkeyhint: 'search' } });
+    var field = h('input', { type: 'search', placeholder: '장소·시설·혜택 검색', attrs: { 'aria-label': '통합 검색', enterkeyhint: 'search' } });
     field.value = p.q || '';
     function submitSearch() {
       var q = field.value.replace(/\s+/g, ' ').trim();
@@ -271,19 +277,32 @@
 
   /* ── 첫 실행(#start) 최초 1회: 내 위치 / 지역 선택 ── */
   S.start = function (ctx) {
-    ctx.chrome({ brand: true, title: '동네콕', back: false, tabbar: false });
+    ctx.chrome({ brand: true, title: '동네콕', back: false, tabbar: false, showRegion: false });
     var root = h('div', { class: 'v6-start' });
     root.appendChild(h('div', { class: 'guide-box' }, h('strong', { text: '우리 동네부터 찾아보세요' }), h('br'), '내 위치를 쓰거나 지역을 고르면 주차장·화장실·착한가격 업소·행사·혜택을 내 동네 기준으로 보여 드려요.'));
     var a = mkBtn('내 위치로 찾기', 'btn-primary', openLocate, 'pin');
     var b = mkBtn('지역 직접 선택', 'btn-outline', function () { ctx.navigate('region'); }, 'pin');
     root.appendChild(a);
-    root.appendChild(h('div', { class: 'pad-bottom' }));
     root.appendChild(b);
     root.appendChild(note('위치 권한을 허용하지 않아도 지역을 직접 고를 수 있어요. 지역은 한 번 정하면 앱을 다시 열어도 유지돼요.'));
     return root;
   };
 
   /* ══════════ 내 위치 시트 (확인 카드 → 조회 → 결과 확인) ══════════ */
+  function openSettingsForLocation() {
+    /* 1.2.7+ 앱에 openAppSettings(앱 권한 화면)가 생기면 우선 사용, 1.2.6 앱은 기기 위치 설정만 연다 */
+    var b = window.GonggongmoaBridge;
+    if (b && typeof b.openAppSettings === 'function') { try { b.openAppSettings(); return; } catch (e) {} }
+    if (b && typeof b.openLocationSettings === 'function') { try { b.openLocationSettings(); return; } catch (e) {} }
+    ui.toast('브라우저 사이트 설정에서 위치 권한을 허용으로 바꿔 주세요');
+  }
+  /* 시트를 닫고 지역 선택으로 — 이미 지역 선택 화면 위라면 중복으로 쌓지 않는다 */
+  function goRegionPick() {
+    app.closeSheetSilent();
+    var st = NK.app.state && NK.app.state.stacks[NK.app.state.tab];
+    var top = st && st.length ? st[st.length - 1] : null;
+    if (!top || top.route !== 'region') app.push('region');
+  }
   SHEETS.v6locate = function (params, api) {
     var step = 'ask';
     var placeCache = null;
@@ -294,38 +313,31 @@
           if (step === 'ask') {
             body.appendChild(ui.guide('이 기기의 위치로 지금 있는 동네를 찾아요. 위치 좌표는 이 기기에서만 잠시 쓰고 기록에 남기지 않아요.'));
             body.appendChild(mkBtn('허용하고 찾기', 'btn-primary', startGeo, 'pin'));
-            body.appendChild(h('div', { class: 'pad-bottom' }));
-            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', function () { app.closeSheetSilent(); app.push('region'); }, 'pin'));
+            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', goRegionPick, 'pin'));
           } else if (step === 'busy') {
             body.appendChild(ui.state({ loading: true, title: '현재 위치를 확인하고 있어요', desc: '잠시만 기다려 주세요. 위치 권한을 묻는 창이 뜨면 허용을 눌러 주세요.' }));
           } else if (step === 'found' && placeCache) {
             var label = [store.fullName(placeCache.province), placeCache.district].filter(Boolean).join(' ') || '현재 위치';
             body.appendChild(h('div', { class: 'hero-card v6-locfound' },
               h('div', { class: 'hero-ic' }, icon('pin')),
-              h('h2', { text: label + '으로 찾았어요' }),
+              h('h2', { text: withRo(label) + ' 찾았어요' }),
               h('p', { text: '이 동네 기준으로 주변 주차장·화장실·착한가격 업소를 보여 드릴게요.' })));
-            body.appendChild(mkBtn('주변 보기', 'btn-primary', function () {
+            body.appendChild(mkBtn('이 동네로 보기', 'btn-primary', function () {
               var place = placeCache;
               app.closeSheetSilent();
               app.applyLocated(place);
               ui.toast((place.district || store.regionLabel()) + ' 기준으로 열었어요');
             }, 'pin'));
-            body.appendChild(h('div', { class: 'pad-bottom' }));
             body.appendChild(mkBtn('다시 고르기', 'btn-outline', function () { api.close(); app.push('region'); }, 'pin'));
           } else if (step === 'denied') {
-            body.appendChild(ui.guide('위치 권한이 꺼져 있어요. 기기 설정에서 동네콕의 위치 접근을 허용한 뒤 다시 시도해 주세요.'));
-            body.appendChild(mkBtn('설정으로 이동', 'btn-primary', function () {
-              var b = window.GonggongmoaBridge;
-              if (b && typeof b.openLocationSettings === 'function') { try { b.openLocationSettings(); return; } catch (e) {} }
-              ui.toast('브라우저 사이트 설정에서 위치 권한을 허용으로 바꿔 주세요');
-            }, 'settings'));
-            body.appendChild(h('div', { class: 'pad-bottom' }));
-            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', function () { app.closeSheetSilent(); app.push('region'); }, 'pin'));
+            body.appendChild(ui.guide('위치 권한이 꺼져 있어요. 기기 설정에서 위치 기능이 켜져 있는지, 동네콕의 위치 접근이 허용되어 있는지 확인한 뒤 다시 시도해 주세요.'));
+            body.appendChild(mkBtn('설정으로 이동', 'btn-primary', openSettingsForLocation, 'settings'));
+            body.appendChild(mkBtn('다시 시도', 'btn-outline', startGeo, 'refresh'));
+            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', goRegionPick, 'pin'));
           } else {
             body.appendChild(ui.guide('현재 위치를 확인하지 못했어요. 잠시 뒤 다시 시도하거나 지역을 직접 골라 주세요.'));
             body.appendChild(mkBtn('다시 시도', 'btn-primary', startGeo, 'refresh'));
-            body.appendChild(h('div', { class: 'pad-bottom' }));
-            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', function () { app.closeSheetSilent(); app.push('region'); }, 'pin'));
+            body.appendChild(mkBtn('지역 직접 선택', 'btn-outline', goRegionPick, 'pin'));
           }
         }
       });
@@ -344,9 +356,31 @@
         }).catch(function () { step = 'fail'; paint(); });
       }, function (err) {
         step = (err && err.code === 1) ? 'denied' : 'fail'; paint();
-      }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+      }, { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 });
     }
     paint();
+  };
+
+  /* ══════════ 지역 설정 확인 시트 (시·군·구 선택 → 확인 후 확정) ══════════ */
+  SHEETS.v6regionconfirm = function (params, api) {
+    var province = (params && params.p) || '경기';
+    var d = (params && params.d) || '';
+    var name = [store.fullName(province), d].filter(Boolean).join(' ');
+    ui.openSheet({
+      title: '지역 설정 확인',
+      build: function (body) {
+        body.appendChild(h('div', { class: 'hero-card v6-regionfound' },
+          h('div', { class: 'hero-ic' }, icon('pin')),
+          h('h2', { text: withRo(name) + ' 설정할까요?' }),
+          h('p', { text: '이 동네 기준으로 주변 주차장·화장실·착한가격 업소와 행사·혜택을 보여 드려요. 지역은 언제든 바꿀 수 있어요.' })));
+        body.appendChild(mkBtn('이 동네로 보기', 'btn-primary', function () {
+          app.closeSheetSilent();
+          app.regionChosen(province, d);
+        }, 'check'));
+        body.appendChild(mkBtn('다시 고르기', 'btn-outline', function () { app.closeSheet(); }, 'back'));
+      }
+    });
+    ui._sheetName = 'v6regionconfirm';
   };
 
   /* ══════════ 탭 2: 혜택 ══════════ */
@@ -1047,7 +1081,7 @@
     tools.appendChild(sortBtn);
     root.appendChild(tools);
 
-    var mapHost = h('div'); if (st.view === 'map') root.appendChild(mapHost);
+    var mapHost = h('div', { class: 'v6-shop-map' }); if (st.view === 'map') root.appendChild(mapHost);
     var status = h('p', { class: 'note' });
     var list = h('div', { class: 'v41-list' });
     var barHost = h('div', { class: 'v6-cmp-bar-host' });
@@ -1215,7 +1249,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.0', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.1', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1223,11 +1257,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.0';
+    var ver = '6.1';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.0 (앱 ' + v + ')';
+        if (v) ver = '6.1 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');
@@ -1277,9 +1311,9 @@
     }).catch(function () { ui.toast('공유할 항목을 찾지 못했어요'); api.close(); });
   };
 
-  /* ── 안내 상태 화면 (옛 딥링크 대비) ── */
-  S.loc = function (ctx) { ctx.replace('home', {}); setTimeout(openLocate, 60); return h('div'); };
-  S.denied = function (ctx) { ctx.replace('home', {}); setTimeout(openLocate, 60); return h('div'); };
-  S.gpsfail = function (ctx) { ctx.replace('home', {}); setTimeout(openLocate, 60); return h('div'); };
-  S.locfound = function (ctx) { ctx.replace('home', {}); return h('div'); };
+  /* ── 안내 상태 화면 (옛 딥링크 대비) — v6.1: 배경을 전국 홈으로 바꾸지 않고 시트만 띄운다 ── */
+  S.loc = function (ctx) { setTimeout(openLocate, 60); return h('div'); };
+  S.denied = function (ctx) { setTimeout(openLocate, 60); return h('div'); };
+  S.gpsfail = function (ctx) { setTimeout(openLocate, 60); return h('div'); };
+  S.locfound = function (ctx) { return h('div'); };
 })();

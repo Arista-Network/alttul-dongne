@@ -451,7 +451,8 @@
       /* V6.0: 가짜 지도 일러스트 제거 → 실제 카카오맵 미니 뷰(좌표 있을 때) 또는 위치 정보 + 외부 지도 열기 */
       var placeLike = ['parking', 'toilets', 'shops', 'facilities', 'rental', 'energy'].indexOf(item.cat) > -1;
       if (placeLike && U.validCoords(item.lat, item.lng)) {
-        var mapHost = h('div', { class: 'map-canvas v6-mini-map', attrs: { 'aria-label': item.name + ' 위치 지도' } });
+        /* v6.1: .map-canvas 를 호스트에 겹쳐 쓰지 않고 감싸는 상자(.v6-mini-map)로 — 내부 지도가 46vh로 커져 잘리던 것과 핀 밀림 수정 */
+        var mapHost = h('div', { class: 'v6-mini-map map-host-rel', attrs: { 'aria-label': item.name + ' 위치 지도' } });
         root.appendChild(mapHost);
         var selfItem = { key: 'self:' + item.id, name: item.name, lat: item.lat, lng: item.lng };
         var minHandle = ui.mapView(mapHost, {

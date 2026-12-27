@@ -70,6 +70,7 @@
     ui.renderTopbar({
       title: chrome.title, brand: Boolean(chrome.brand),
       back: chrome.back ? function () { app.back(); } : null,
+      showRegion: chrome.showRegion !== false,
       onRegion: function () { app.push('region'); },
       onSettings: function () { app.push('settings'); },
       right: chrome.right || null,
@@ -90,6 +91,8 @@
         if (mapped.sheet) opts = Object.assign({}, opts, { sheet: mapped.sheet });
       }
     }
+    /* v6.1: 첫 진입(지역 없음) 중에는 전국 홈으로 들어가지 않고 첫 화면(#start)으로 되돌린다 */
+    if (route === 'home' && store.isFirstRun()) { route = 'start'; params = {}; }
     var st = stack();
     if (st.length) st[st.length - 1].scrollY = window.scrollY;
     var entry = { route: route, params: params || {}, sheet: null, scrollY: 0 };
@@ -108,6 +111,17 @@
   app.refresh = function () { render({}); };
 
   app.switchTab = function (key) {
+    /* v6.1: 지역을 정하기 전(첫 진입)에는 탭(주변·혜택·관심)으로 빠져나가지 못하게 — 첫 화면으로 되돌린다 */
+    if (store.isFirstRun()) {
+      var homeSt = state.stacks.home;
+      if (!homeSt || !homeSt.length || homeSt[homeSt.length - 1].route !== 'start') {
+        state.tab = 'home';
+        state.stacks.home = [{ route: 'start', params: {}, sheet: null, scrollY: 0 }];
+        try { history.replaceState(snapshot(), '', hashFor(current())); } catch (e) {}
+        render({ scrollTop: true });
+      } else if (window.scrollY) window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (!state.stacks[key] || !state.stacks[key].length) state.stacks[key] = [rootEntry(key)];
     if (state.tab === key) {
       var st = state.stacks[key];
@@ -183,6 +197,13 @@
     var token = ++gen;
     if (mapHandle) { try { mapHandle.destroy(); } catch (e) {} mapHandle = null; }
     var entry = current();
+    /* v6.1: 첫 진입 중 홈(전국 66,453곳)이 열리는 경로를 막는 마지막 안전망 — 홈 대신 #start 로 되돌린다 */
+    if (entry.route === 'home' && store.isFirstRun()) {
+      entry = { route: 'start', params: {}, sheet: entry.sheet || null, scrollY: 0 };
+      stack()[stack().length - 1] = entry;
+      state.tab = 'home';
+      try { history.replaceState(snapshot(), '', hashFor(entry)); } catch (e) {}
+    }
     var view = document.getElementById('view');
     var title = app.TITLES[entry.route] || '동네콕';
     var chrome = { title: title, back: stack().length > 1, brand: entry.route === 'home', right: null, tabbar: true };
@@ -330,6 +351,8 @@
     var route = info.route;
     /* V6.0: 지역이 이미 있으면 #start 는 다시 보여 주지 않는다 (최초 1회만) */
     if (route === 'start' && !store.isFirstRun()) { route = 'home'; info.params = {}; }
+    /* v6.1: 첫 진입(지역 없음) 중에는 #home 으로 시작해도 #start 로 — 딸린 시트(예: #loc)는 그대로 연다 */
+    if (route === 'home' && store.isFirstRun()) { route = 'start'; info.params = {}; }
     if (route !== 'start' && !NK.screens[route]) { route = 'home'; info.params = {}; }
     var tabKey = ROOT_OF[route] ? route : (BENEFIT_ROUTES.indexOf(route) > -1 ? 'benefits' : 'home');
     state.tab = tabKey;

@@ -1,30 +1,33 @@
-/* 동네콕 V6.0 — 3탭(주변·혜택·관심) 단순화용 스타일. 15px 기준(v4.css) 위에 최소로 덧붙인다. */
+/* 동네콕 V6.1 — 3탭(주변·혜택·관심) 단순화용 스타일. 15px 기준(v4.css) 위에 최소로 덧붙인다.
+   v6.1: 홈 상단 지역 칩 중복 제거(헤더 지역 버튼 하나만) · 분류 칩 1줄 · 검색어 잘림 수정 · 지도 미니맵·확대축소 정리 · 간격 통일 */
 html { font-size: 15px; }
 
 /* ── 주변(홈) ── */
-.v6-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.v6-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* 비어 있는 상태 문구·핀 카드 자리(0 높이)가 grid gap 을 벌리지 않게 */
+.v6-home > :empty { display: none; }
 /* grid 자식이 내용 폭 때문에 화면 밖으로 밀리지 않게 한 칸 고정 */
 .v6-benefits, .v6-fav, .v6-shops, .v6-results, .v6-start, .v6-settings, .v6-fav-list { display: grid; grid-template-columns: minmax(0, 1fr); }
 .v6-home > *, .v6-benefits > *, .v6-fav > *, .v6-shops > *, .v6-results > * { min-width: 0; }
-.v6-region-chip { justify-self: start; display: inline-flex; align-items: center; gap: 6px; align-self: start; max-width: 100%; margin: 2px 0 2px; padding: 6px 12px 6px 10px; border-radius: 22px; background: var(--soft); color: var(--ink); font-size: .95rem; font-weight: 800; min-height: 44px; }
-.v6-region-chip svg { width: 18px; height: 18px; color: var(--accent); }
-.v6-region-chip .v6-region-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56vw; }
-.v6-region-chip .v6-region-sub { font-size: .82rem; font-weight: 650; color: var(--sub); }
-.v6-search { margin: 4px 0 4px; }
+.v6-search { margin: 0; }
 .v6-search-go { flex: none; min-height: 44px; padding: 0 12px; margin-right: -6px; color: var(--accent); font-size: .93rem; font-weight: 800; }
-.v6-home-chips { margin: 4px 0 2px; }
+/* 분류 칩 5개(전체·주차장·화장실·착한가격·혜택)를 360px에서도 한 줄로 — 넘치면 가로 스크롤 */
+.v6-home-chips { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 0; padding: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.v6-home-chips::-webkit-scrollbar { display: none; }
+.v6-home-chips button { flex: none; padding: 8px 10px; min-height: 48px; }
 .v6-chip-benefit { border-style: dashed !important; color: var(--accent); }
-.v6-home-tools { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.v6-home-tools { display: flex; align-items: stretch; gap: 8px; margin: 0; }
 .v6-home-tools .seg { flex: 1 1 auto; min-width: 0; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.v6-loc-btn { flex: 0 0 auto; width: auto; min-height: 48px; padding: 0 12px; gap: 4px; font-weight: 750; }
+.v6-loc-btn { flex: 0 0 auto; width: auto; min-height: 56px; padding: 0 12px; gap: 4px; font-weight: 750; }
 .v6-loc-btn svg { width: 18px; height: 18px; }
-.v6-map-host .map-canvas { height: 42vh; min-height: 240px; }
-.v6-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 2px 0; }
+.v6-map-host { position: relative; }
+.v6-map-host .map-canvas { height: 42vh; min-height: 240px; margin: 0; }
+.v6-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 2px 0; }
 .v6-list-title { font-size: 1.04rem; font-weight: 850; margin: 0; }
 .v6-list-count { font-size: .86rem; color: var(--sub); font-weight: 650; }
 
 /* 핀 탭 → 지도 위 하단 미니 카드 (#pin 화면 대신) */
-.v6-pincard-host { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 35; display: grid; justify-items: center; padding: 0 10px; pointer-events: none; }
+.v6-pincard-host { position: fixed; left: 0; right: 0; bottom: calc(70px + var(--sab)); z-index: 35; display: grid; justify-items: center; padding: 0 10px; pointer-events: none; }
 .v6-pincard { pointer-events: auto; width: min(100%, 560px); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 12px 12px; display: grid; gap: 2px; }
 .v6-pincard-head { display: flex; align-items: center; justify-content: space-between; }
 .v6-pincard-close { min-width: 44px; min-height: 44px; display: grid; place-items: center; margin-right: -8px; color: var(--sub); }
@@ -32,7 +35,7 @@ html { font-size: 15px; }
 .v6-pincard-sub { font-size: .87rem; color: var(--sub); font-weight: 600; }
 .v6-pincard-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; margin-top: 8px; }
 .v6-pincard-acts .btn-outline.on { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 800; }
-body.no-tabbar .v6-pincard-host { bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.no-tabbar .v6-pincard-host { bottom: calc(18px + var(--sab)); }
 
 /* ── 혜택 ── */
 .v6-sub-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 7px; margin: 4px 0 8px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -62,24 +65,33 @@ body.no-tabbar .v6-pincard-host { bottom: calc(18px + env(safe-area-inset-bottom
 .v6-fav-pair .fav-star svg { fill: var(--ink); }
 
 /* ── 착한가격 목록/지도 ── */
-.v6-shop-tools { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.v6-budget-chips { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 2px 0 2px; padding: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.v6-budget-chips::-webkit-scrollbar { display: none; }
+.v6-budget-chips button { flex: none; padding: 8px 10px; min-height: 48px; }
+.v6-shop-tools { display: flex; align-items: stretch; gap: 8px; margin: 2px 0 6px; }
 .v6-shop-tools .seg { flex: 1 1 auto; min-width: 0; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.v6-sort-btn { flex: 0 0 auto; width: auto; min-height: 48px; padding: 0 12px; font-weight: 750; font-size: .9rem; }
-.v6-cmp-bar-host { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 20; }
+.v6-sort-btn { flex: 0 0 auto; width: auto; min-height: 56px; padding: 0 12px; font-weight: 750; font-size: .9rem; }
+.v6-shop-map { position: relative; }
+.v6-shop-map .map-canvas { margin: 2px 0 8px; }
+.v6-cmp-bar-host { position: sticky; bottom: calc(66px + var(--sab)); z-index: 20; }
 .v6-shop-card .shop-match-price strong { font-size: 1rem; font-weight: 800; color: var(--ink); }
 .v6-menu-list li { display: flex; justify-content: space-between; gap: 12px; }
 
-/* ── 상세 미니 지도 (가짜 지도 일러스트 대체) ── */
-.v6-mini-map { height: 160px; min-height: 140px; max-height: 190px; margin: 6px 0 10px; }
+/* ── 상세 미니 지도 (호스트 .v6-mini-map 안에 .map-canvas 가 꽉 차게 — 이중 높이·핀 밀림 수정) ── */
+.v6-mini-map { position: relative; height: 160px; min-height: 140px; max-height: 190px; margin: 6px 0 10px; border-radius: var(--radius); overflow: hidden; background: #dfe7df; }
+.v6-mini-map .map-canvas { height: 100%; min-height: 0; max-height: none; margin: 0; border-radius: 0; }
+.v6-mini-map .map-zoom { top: 8px; right: 8px; }
 .v6-nomap p { margin: 2px 0 8px; }
 .v6-nomap .btn-outline { margin-top: 4px; }
 
 /* ── 첫 실행 · 위치 확인 ── */
-.v6-start { display: grid; gap: 8px; }
+.v6-start { display: grid; gap: 12px; }
+.v6-start .guide-box { margin: 6px 0 0; }
+.v6-start .note { margin: 2px 2px 0; }
 .v6-locfound { text-align: left; }
 
-/* ── 야간: 카카오맵 눈부심 완화 (핀·내 위치 표시는 원래 색 유지) ── */
-html[data-night="1"] .map-canvas { filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.95); }
+/* ── 야간: 카카오맵 눈부심 완화 (타일만 — 확대·축소 버튼은 .map-canvas 밖이라 영향 없음) ── */
+html[data-night="1"] .map-canvas { filter: invert(0.92) hue-rotate(180deg) brightness(1.04) contrast(0.92) saturate(0.9); }
 html[data-night="1"] .map-canvas .nk-pin,
 html[data-night="1"] .map-canvas .nk-here { filter: invert(1) hue-rotate(180deg) contrast(1.05); }
 

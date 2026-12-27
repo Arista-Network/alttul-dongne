@@ -232,14 +232,19 @@
 
   /* ── 지역 선택 ── */
   var SHORT_PROVINCES = ['서울', '경기도', '인천광역시'];
+  /* v6.1: 첫 진입(지역 없음) 중에는 탭바와 상단 지역 드롭다운을 숨겨 설정에 집중하게 한다 */
+  function regionChrome(ctx, title) {
+    var first = store.isFirstRun();
+    ctx.chrome({ title: title, tabbar: !first, showRegion: !first });
+  }
   S.region = function (ctx) {
     var q = ctx.params.q || '';
-    ctx.chrome({ title: '지역 선택' });
+    regionChrome(ctx, '지역 선택');
     var root = h('div');
     var field = h('input', { class: 'field', type: 'search', placeholder: '시·도 찾기', attrs: { 'aria-label': '시·도 찾기', 'enterkeyhint': 'search' } });
     field.value = q;
     var listBox = h('div');
-    var locate = ui.row({ icon: 'settings', title: '내 위치 사용', sub: '현재 있는 동네로 찾기', onClick: function () { ctx.navigate('loc'); } });
+    var locate = ui.row({ icon: 'settings', title: '내 위치 사용', sub: '현재 있는 동네로 찾기', onClick: function () { app.openSheet('v6locate'); } });
     var debounceSearch = U.debounce(function () { app.replace('region', field.value.trim() ? { q: field.value.trim() } : {}); }, 250);
     field.addEventListener('input', debounceSearch);
     root.appendChild(h('div', { class: 'search-field' }, icon('search'), field));
@@ -271,7 +276,7 @@
     else ctx.navigate('district', { p: shortName });
   }
   S.regions = function (ctx) {
-    ctx.chrome({ title: '전국 시·도' });
+    regionChrome(ctx, '전국 시·도');
     var rows = h('div', { class: 'rows' });
     store.PROVINCES.forEach(function (p) {
       if (p === '서울' || p === '인천' || p === '경기') return;
@@ -280,7 +285,7 @@
     return rows;
   };
   function districtScreen(ctx, province) {
-    ctx.chrome({ title: store.fullName(province) });
+    regionChrome(ctx, store.fullName(province));
     var root = h('div');
     var q = ctx.params.q || '';
     var field = h('input', { class: 'field', type: 'search', placeholder: '시·군·구 검색', attrs: { 'aria-label': '시·군·구 검색' } });
@@ -299,7 +304,8 @@
       if (!shown.length) listBox.appendChild(ui.state({ icon: 'search', title: '일치하는 시·군·구가 없어요', desc: '다른 이름으로 찾아보세요.' }));
       shown.forEach(function (d) {
         var b = h('button', { type: 'button', text: d, attrs: { 'aria-pressed': String(store.region === province && store.district === d) } });
-        b.addEventListener('click', function () { app.regionChosen(province, d); });
+        /* v6.1: 시·군·구를 누르면 바로 확정하지 않고 확인 시트를 먼저 보여 준다 */
+        b.addEventListener('click', function () { app.openSheet('v6regionconfirm', { p: province, d: d }); });
         listBox.appendChild(b);
       });
       return root;

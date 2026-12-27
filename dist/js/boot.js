@@ -1,6 +1,9 @@
 /* 동네콕 V4 — 첫 페인트 전 테마·글자 크기·콜드 스타트 준비 (기존 gonggongmoa:night·session 키 호환) */
 (function () {
   var root = document.documentElement;
+  /* v6.1: Android WebView 앱(GonggongmoaBridge)은 루트 FrameLayout 패딩으로 상태바·내비게이션 바 인셋을 이미 준다.
+     같은 인셋이 WebView env(safe-area-inset-*) 에도 남아 이중으로 붙으므로, 앱 안에서는 CSS 인셋을 0으로 지운다. */
+  try { if (window.GonggongmoaBridge) root.classList.add('in-app'); } catch (e) {}
   var night = null;
   try { night = localStorage.getItem('gonggongmoa:night'); } catch (e) {}
   var dark = night !== null ? night === '1' : Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);

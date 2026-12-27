@@ -160,9 +160,11 @@
     } else {
       inner.appendChild(h('div', { class: 'title', role: 'heading', attrs: { 'aria-level': '1' }, text: cfg.title || '' }));
     }
-    var regionBtn = h('button', { type: 'button', class: 'region-btn', aria: { label: '지역 선택 ' + NK.store.regionLabel() } }, h('span', { id: 'topRegion', text: NK.store.regionLabel() }), icon('down'));
-    regionBtn.addEventListener('click', cfg.onRegion);
-    inner.appendChild(regionBtn);
+    if (cfg.showRegion !== false) {
+      var regionBtn = h('button', { type: 'button', class: 'region-btn', aria: { label: '지역 선택 ' + NK.store.regionLabel() } }, h('span', { id: 'topRegion', text: NK.store.regionLabel() }), icon('down'));
+      regionBtn.addEventListener('click', cfg.onRegion);
+      inner.appendChild(regionBtn);
+    }
     if (cfg.right === 'home') {
       var homeBtn = h('button', { type: 'button', class: 'text-btn', text: '홈', aria: { label: '홈으로' } });
       homeBtn.addEventListener('click', cfg.onHome);
@@ -247,6 +249,9 @@
     host.replaceChildren();
     var el = h('div', { class: 'map-canvas kakaomap-canvas' });
     host.appendChild(el);
+    /* v6.1: 호스트가 static 이면 확대·축소 버튼을 얹을 기준 상자가 되도록 relative 로 만든다 */
+    var addedRel = false;
+    try { if (getComputedStyle(host).position === 'static') { host.classList.add('map-host-rel'); addedRel = true; } } catch (e) {}
     var center = opts.center || [36.4, 127.8];
     var zoom = opts.zoom || (opts.center ? 14 : 7);
     var level = zoomToLevel(zoom);
@@ -271,11 +276,23 @@
         if (destroyed || failed) return;
         try {
           var K = window.kakao.maps;
+          /* v6.1: 카카오맵 SDK 4.6.8 은 scrollwheel 옵션 하나로 휠 줌과 두 손가락 핀치 핸들러를 함께 켜고 끈다.
+             예전처럼 scrollwheel:false 로 두면 핀치 확대·죠소가 아예 막힌다 → 터치 기기에서는 켜서 핀치를 살리고,
+             마우스만 있는 PC에서는 페이지 스크롤을 가로채지 않게 끈다. */
+          var touchCapable = ('ontouchstart' in window) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches);
           map = new K.Map(el, {
             center: new K.LatLng(Number(center[0]), Number(center[1])),
-            level: level, draggable: true, scrollwheel: false, disableDoubleClickZoom: false
+            level: level, draggable: true, scrollwheel: Boolean(touchCapable), disableDoubleClickZoom: false,
+            /* v6.1: 두 손가락 핀치 확대·축소 허용 */
+            zoomable: true
           });
-          try { map.addControl(new K.ZoomControl(), K.ControlPosition.RIGHT); } catch (e) {}
+          /* v6.1: 카카오 기본 ZoomControl(큰 슬라이더) 대신 작은 +/− 버튼 두 개(호스트에 부착, 야간 필터 영향 없음) */
+          var zoomIn = h('button', { type: 'button', class: 'map-zoom-btn', text: '+', aria: { label: '지도 확대' } });
+          var zoomOut = h('button', { type: 'button', class: 'map-zoom-btn', text: '−', aria: { label: '지도 축소' } });
+          zoomIn.addEventListener('click', function () { try { if (map) map.setLevel(Math.max(1, map.getLevel() - 1)); } catch (e) {} });
+          zoomOut.addEventListener('click', function () { try { if (map) map.setLevel(Math.min(14, map.getLevel() + 1)); } catch (e) {} });
+          var zoomCtl = h('div', { class: 'map-zoom', role: 'group', aria: { label: '지도 확대·축소' } }, zoomIn, zoomOut);
+          host.appendChild(zoomCtl);
           var pts = (opts.items || []).filter(function (it) { return U.validCoords(it.lat, it.lng); }).slice(0, 80);
           pts.forEach(function (it) {
             var selected = opts.selectedKey && opts.selectedKey === it.key;
@@ -354,6 +371,7 @@
         overlays = []; markers = []; map = null;
         try { delete el.__nkMap; } catch (e) {}
         host.replaceChildren();
+        if (addedRel) { try { host.classList.remove('map-host-rel'); } catch (e) {} }
       }
     };
   };
