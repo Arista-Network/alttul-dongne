@@ -248,6 +248,9 @@
     var debounceSearch = U.debounce(function () { app.replace('region', field.value.trim() ? { q: field.value.trim() } : {}); }, 250);
     field.addEventListener('input', debounceSearch);
     root.appendChild(h('div', { class: 'search-field' }, icon('search'), field));
+    /* v6.2: ‘전국’ — 어느 동네로도 좁히지 않고 전국 자료(행사·강좌·지원금·이용처 등)를 보는 선택지 */
+    var nationRow = ui.row({ icon: 'stack', title: '전국', sub: '지역 제한 없이 전국 자료 보기', className: 'region-nation-row', aria: { pressed: String(store.regionLabel() === '전국') }, onClick: function () { app.openSheet('v6regionconfirm', { p: '전국', d: '' }); } });
+    root.appendChild(nationRow);
     root.appendChild(locate);
     root.appendChild(listBox);
     var all = store.PROVINCES.map(function (p) { return { key: p, full: store.fullName(p) }; });
@@ -263,8 +266,8 @@
       shown.forEach(function (p) {
         rows.appendChild(ui.row({ icon: 'pin', title: p.full, sub: '시·군·구 고르기', onClick: function () { openProvince(ctx, p.key); } }));
       });
-    } else {
-      rows.appendChild(ui.state({ icon: 'search', title: '일치하는 시·도가 없어요', desc: '다른 이름으로 찾아보세요. 예: 서울, 경기, 부산' }));
+    } else if ('전국'.indexOf(q) < 0) {
+      rows.appendChild(ui.state({ icon: 'search', title: '일치하는 시·도가 없어요', desc: '다른 이름으로 찾아보세요. 예: 서울, 경기, 부산, 전국' }));
     }
     listBox.appendChild(rows);
     return root;
@@ -278,6 +281,7 @@
   S.regions = function (ctx) {
     regionChrome(ctx, '전국 시·도');
     var rows = h('div', { class: 'rows' });
+    rows.appendChild(ui.row({ icon: 'stack', title: '전국', sub: '지역 제한 없이 전국 자료 보기', onClick: function () { app.openSheet('v6regionconfirm', { p: '전국', d: '' }); } }));
     store.PROVINCES.forEach(function (p) {
       if (p === '서울' || p === '인천' || p === '경기') return;
       rows.appendChild(ui.row({ icon: 'pin', title: store.fullName(p), sub: '시·군·구 고르기', onClick: function () { ctx.navigate('district', { p: p }); } }));

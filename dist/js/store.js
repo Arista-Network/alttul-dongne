@@ -51,8 +51,11 @@
   }
   var store = NK.store = {
     K: K, PROVINCES: PROVINCES,
-    get region() { return regionStore.shared || ''; },
+    /* v6.2: '전국' 선택은 regionStore.shared='전국' 으로 기억하고, 데이터 조회에는 province '' (제한 없음)으로 넘긴다.
+       → isFirstRun() 은 false 로 유지(지역을 고른 상태)되면서 모든 자료가 전국 범위로 보인다. */
+    get region() { return regionStore.shared === '전국' ? '' : (regionStore.shared || ''); },
     get regionSource() { return regionStore.source || ''; },
+    get isNationwide() { return regionStore.shared === '전국'; },
     get district() { return district || ''; },
     fullName: function (p) { return FULL[p] || p || ''; },
     aliases: function (p) { return ALIASES[p] || [p]; },
@@ -67,6 +70,7 @@
     },
     regionLabel: function () {
       if (district) return district;
+      if (regionStore.shared === '전국') return '전국';
       if (regionStore.shared) return NK.store.fullName(regionStore.shared);
       return '전국';
     },

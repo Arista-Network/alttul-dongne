@@ -1350,6 +1350,24 @@
           pair.appendChild(mail);
         }
         if (pair.childNodes.length) root.appendChild(pair);
+        /* v6.2: 자체 URL 이 없는 곳도 네이버·카카오에서 업체 검색 */
+        var sl = NK.companySearchLinks ? NK.companySearchLinks({ name: item.name, address: item.address }) : null;
+        if (sl && sl.query) {
+          root.appendChild(h('h3', { class: 'sec-title', text: '네이버·카카오에서 업체 검색' }));
+          var webRow = h('div', { class: 'btn-row v62-websearch-row' });
+          var mkWeb = function (label, url) {
+            var wb = h('button', { type: 'button', class: 'btn-outline', text: label });
+            wb.addEventListener('click', function () {
+              if (NK.openExternal) { var mode = NK.openExternal(url); ui.toast(mode === 'app' ? '외부 앱에서 열었어요. 돌아오면 이 화면 그대로예요' : '새 창에서 열었어요'); }
+              else { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {} }
+            });
+            return wb;
+          };
+          webRow.appendChild(mkWeb('네이버에서 검색', sl.naver));
+          webRow.appendChild(mkWeb('카카오에서 검색', sl.kakao));
+          root.appendChild(webRow);
+          root.appendChild(h('p', { class: 'note', text: '“' + sl.query + '”로 검색해요.' }));
+        }
         root.appendChild(h('p', { class: 'source-line', text: '자료 출처: ' + (item.raw.source || '공공데이터') + (item.raw.reference ? ' · 기준일 ' + item.raw.reference : '') }));
         return root;
       });

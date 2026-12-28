@@ -35,10 +35,18 @@
   };
   var ROOT_OF = { home: 'home', benefits: 'benefits', fav: 'fav' };
   var BENEFIT_ROUTES = ['benefits', 'event', 'lesson', 'benefit', 'bizdetail', 'manualdetail', 'manualDetail', 'rentdetail', 'energydetail', 'detail', 'place', 'cultureDetail', 'sportsDetail', 'care', 'culture', 'sports', 'energy', 'rental', 'facilities', 'spaces'];
+  /* v6.2: 지역을 고른 뒤에 온보딩 화면으로 뒤로가기가 돌아가지 않도록 막을 라우트 */
+  var ONBOARD_ROUTES = { start: 1, region: 1, regions: 1, district: 1, seoul: 1, incheon: 1 };
   var state = app.state = { tab: 'home', stacks: { home: [], benefits: [], fav: [] }, sheet: null, pendingSheet: null };
   var gen = 0;
   var mapHandle = null;
   var chromeNow = null;
+  var adhocSeq = 0;
+  app._adhoc = {};
+  var closeTimer = null;
+  var guardTimer = null;
+  var lastBackAt = 0;
+  var suppressGuardPop = false;
 
   function rootEntry(tab) { return { route: ROOT_OF[tab], params: {}, sheet: null, scrollY: 0 }; }
   function stack() { return state.stacks[state.tab]; }
@@ -53,12 +61,30 @@
   }
   function snapshot() {
     var st = stack(), e = st[st.length - 1];
-    return { tab: state.tab, depth: st.length, entry: clone(e), sheet: e.sheet ? clone(e.sheet) : null };
+    return { nk: 1, tab: state.tab, depth: st.length, entry: clone(e), sheet: e.sheet ? clone(e.sheet) : null };
   }
+  function currentIdx() { return (history.state && typeof history.state.idx === 'number') ? history.state.idx : 0; }
   function pushHistory(replace) {
     var url = hashFor(current());
-    if (replace) history.replaceState(snapshot(), '', url);
-    else history.pushState(snapshot(), '', url);
+    var snap = snapshot();
+    snap.idx = replace ? currentIdx() : currentIdx() + 1;
+    try { if (replace) history.replaceState(snap, '', url); else history.pushState(snap, '', url); } catch (e) {}
+  }
+  /* v6.2: 방문 기록을 [가드(0), 현재 화면(1)] 로 접는다 — 지역 선택을 마치고 홈에 들어갈 때 등 */
+  function collapseHistoryToCurrent() {
+    var idx = currentIdx();
+    var url = hashFor(current());
+    if (idx <= 1) {
+      var snap = snapshot(); snap.idx = 1;
+      try { history.replaceState(snap, '', url); } catch (e) {}
+      return;
+    }
+    suppressGuardPop = true;
+    try { history.go(-idx); } catch (e) {
+      suppressGuardPop = false;
+      var s2 = snapshot(); s2.idx = 1;
+      try { history.replaceState(s2, '', url); } catch (err) {}
+    }
   }
   function tabKeyFor(entry) {
     var st = stack();
@@ -93,7 +119,18 @@
     }
     /* v6.1: 첫 진입(지역 없음) 중에는 전국 홈으로 들어가지 않고 첫 화면(#start)으로 되돌린다 */
     if (route === 'home' && store.isFirstRun()) { route = 'start'; params = {}; }
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     var st = stack();
+    var cur = st[st.length - 1];
+    /* v6.2: 시트가 열린 채 다른 화면으로 이동하면, 시트용 히스토리 칸을 새 화면이 대신한다 */
+    if (cur && (cur.sheet || ui.sheetOpen())) {
+      if (cur.sheet) {
+        cur.sheet = null;
+        var sn0 = snapshot(); sn0.idx = Math.max(1, currentIdx());
+        try { history.replaceState(sn0, '', hashFor(cur)); } catch (e) {}
+      }
+      ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
+    }
     if (st.length) st[st.length - 1].scrollY = window.scrollY;
     var entry = { route: route, params: params || {}, sheet: null, scrollY: 0 };
     if (opts.sheet) entry._sheet = opts.sheet;
@@ -103,9 +140,10 @@
   };
   app.replace = function (route, params) { app.push(route, params, { replace: true }); };
   app.back = function () {
-    var st = stack();
-    if (st.length <= 1) { if (state.tab !== 'home') app.switchTab('home'); else window.scrollTo({ top: 0 }); return; }
-    history.back();
+    var idx = currentIdx();
+    if (idx > 1) { history.back(); return; }
+    if (state.tab !== 'home') { app.switchTab('home'); return; }
+    window.scrollTo({ top: 0 });
   };
   app.goHome = function () { app.switchTab('home'); };
   app.refresh = function () { render({}); };
@@ -125,7 +163,7 @@
     if (!state.stacks[key] || !state.stacks[key].length) state.stacks[key] = [rootEntry(key)];
     if (state.tab === key) {
       var st = state.stacks[key];
-      if (st.length > 1) { st.length = 1; pushHistory(true); render({ scrollTop: true }); }
+      if (st.length > 1) { st.length = 1; st[0] = rootEntry(key); pushHistory(true); render({ scrollTop: true }); }
       else window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -137,20 +175,36 @@
 
   /* ── 시트 ── */
   app.openSheet = function (name, params) {
+    if (!NK.sheets[name]) { ui.toast('이 기능은 아직 준비 중이에요'); return; }
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     var entry = current();
     entry.sheet = { name: name, params: params || {} };
-    history.pushState(snapshot(), '', location.hash);
+    pushHistory(false);
     showSheet(name, params || {});
+  };
+  /* v6.2: 등록 없이 즉석에서 만드는 시트도 히스토리에 남긴다(뒤로가기로 닫힘) */
+  app.openSheetWith = function (title, build, onClose) {
+    var id = 'adhoc' + (++adhocSeq);
+    app._adhoc[id] = { title: title, build: build };
+    NK.sheets[id] = function (p, api) {
+      ui.openSheet({ title: title, onClose: onClose || null, build: function (body) { build(body, api); } });
+      ui._sheetName = id;
+    };
+    app.openSheet(id, {});
+    return id;
   };
   app.closeSheet = function () {
     var entry = current();
-    if (!entry || !entry.sheet) { ui.closeSheet(true); return; }
-    history.back();
+    if (!entry || !entry.sheet) { ui.closeSheet(true); ui._sheetName = null; state.sheet = null; return; }
+    if (closeTimer) return;
+    /* 같은 틱 안에 다른 화면으로 이동하면(app.push) 예약을 취소하고 push 쪽에서 시트 칸을 정리한다 */
+    closeTimer = setTimeout(function () { closeTimer = null; history.back(); }, 0);
   };
   app.closeSheetSilent = function () {
-    ui.closeSheet(true);
+    ui.closeSheet(true); ui._sheetName = null;
     var e = current(); if (e) e.sheet = null;
-    try { history.replaceState(snapshot(), '', location.hash); } catch (err) {}
+    var sn = snapshot(); sn.idx = Math.max(1, currentIdx());
+    try { history.replaceState(sn, '', location.hash); } catch (err) {}
   };
   function showSheet(name, params) {
     var maker = NK.sheets[name];
@@ -158,7 +212,7 @@
     state.sheet = name;
     ui._sheetName = name;
     maker(params, {
-      close: app.closeSheet, commit: app.commitSheet, push: app.push, openSheet: app.openSheet, entry: current()
+      close: app.closeSheet, commit: app.commitSheet, push: app.push, openSheet: app.openSheet, openSheetWith: app.openSheetWith, entry: current()
     });
   }
   app.regionChosen = function (province, district) {
@@ -168,8 +222,8 @@
     state.tab = 'home';
     state.stacks.home = [rootEntry('home')];
     ['benefits', 'fav'].forEach(function (k) { state.stacks[k] = [rootEntry(k)]; });
-    ui.closeSheet(true); state.sheet = null;
-    pushHistory(false);
+    ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
+    collapseHistoryToCurrent();
     render({ scrollTop: true });
     ui.toast(store.regionLabel() + ' 기준으로 열었어요');
   };
@@ -182,8 +236,8 @@
     state.tab = 'home';
     state.stacks.home = [rootEntry('home')];
     ['benefits', 'fav'].forEach(function (k) { if (k !== key) state.stacks[k] = [rootEntry(k)]; });
-    ui.closeSheet(true); state.sheet = null;
-    pushHistory(false);
+    ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
+    collapseHistoryToCurrent();
     render({ scrollTop: true });
   };
   app.commitSheet = function (after) {
@@ -216,6 +270,7 @@
       replace: function (route, params) { app.push(route, params, { replace: true }); },
       back: function () { app.back(); },
       toast: ui.toast, data: data, store: store,
+      openSheetWith: app.openSheetWith,
       map: function (handle) { if (mapHandle) { try { mapHandle.destroy(); } catch (e) {} } mapHandle = handle; },
       isCurrent: function () { return token === gen; },
       token: token
@@ -257,30 +312,110 @@
     if (window.console && console.warn) console.warn('[동네콕]', entry.route, err);
   }
 
+  /* ── v6.2: 루트 가드(뒤로가기 두 번 종료) ──
+     히스토리 맨 아래에 가드 칸({nkGuard:1, idx:0})을 하나 깔고, 그 위에 화면 칸들을 쌓는다.
+     홈 루트에서 뒤로가기 → 가드 칸에 닿으면 "한 번 더 누르면 종료돼요" 토스트.
+       · 2.2초 안에 한 번 더 누르면: 브라우저는 이전 페이지로, Android WebView 는 canGoBack()==false 라 Activity 가 종료된다.
+       · 2.2초가 지나거나 화면을 터치하면(첫 터치) 현재 루트 state 를 다시 push 해 가드를 재무장한다. */
+  function isRootLike() {
+    var st = stack(), e = current();
+    return state.tab === 'home' && st.length === 1 && (e.route === 'home' || e.route === 'start') && !e.sheet && !ui.sheetOpen();
+  }
+  function armGuardForce() {
+    if (!isRootLike()) return;
+    var hs = history.state;
+    if (hs && hs.nk) return;   // 이미 화면 칸이 가드 위에 있다
+    var snap = snapshot(); snap.idx = 1;
+    try { history.pushState(snap, '', hashFor(current())); } catch (e) {}
+  }
+  function onGuardPop() {
+    if (suppressGuardPop) {
+      suppressGuardPop = false;
+      var s0 = snapshot(); s0.idx = 1;
+      try { history.pushState(s0, '', hashFor(current())); } catch (e) {}
+      return;
+    }
+    /* 인트로 팝업이 열려 있으면 뒤로가기는 팝업만 닫는다 */
+    if (NK.intro && NK.intro.isOpen && NK.intro.isOpen()) {
+      try { NK.intro.close(true); } catch (e) {}
+      lastBackAt = 0;
+      armGuardForce();
+      return;
+    }
+    var e = current();
+    var rootLike = state.tab === 'home' && stack().length === 1 && (e.route === 'home' || e.route === 'start') && !e.sheet && !ui.sheetOpen();
+    if (!rootLike) {
+      /* 기록의 맨 아래까지 내려옴 → 홈 루트로 복귀하고 가드를 다시 세운다 */
+      state.tab = 'home';
+      state.stacks.home = [rootEntry(store.isFirstRun() ? 'start' : 'home')];
+      state.sheet = null; ui.closeSheet(true); ui._sheetName = null;
+      pushHistory(false);
+      render({ scrollTop: true });
+      return;
+    }
+    var now = Date.now();
+    if (now - lastBackAt < 2200) {
+      lastBackAt = 0;
+      if (guardTimer) { clearTimeout(guardTimer); guardTimer = null; }
+      try { history.back(); } catch (err) {}
+      return;
+    }
+    lastBackAt = now;
+    ui.toast('한 번 더 누르면 종료돼요');
+    if (guardTimer) clearTimeout(guardTimer);
+    guardTimer = setTimeout(function () {
+      guardTimer = null;
+      if (lastBackAt && (Date.now() - lastBackAt) >= 2100) armGuardForce();
+    }, 2200);
+  }
+  /* 가드가 소비된 상태에서 화면을 터치하면 즉시 재무장 */
+  function rearmOnTouch() {
+    if (history.state && history.state.nkGuard) { lastBackAt = 0; armGuardForce(); }
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, rearmOnTouch, { capture: true, passive: true });
+  });
+
   /* ── popstate ── */
   window.addEventListener('popstate', function (e) {
     var s = e.state;
-    if (!s) {
-      state.tab = 'home'; state.stacks.home = [rootEntry('home')]; state.sheet = null;
-      ui.closeSheet(true); render({ restore: false }); return;
-    }
-    state.tab = s.tab;
-    var st = state.stacks[state.tab];
-    st = st.slice(0, s.depth);
+    if (!s || s.nkGuard || s.nk !== 1) { onGuardPop(); return; }
+    var prev = current();
+    var prevTab = state.tab, prevDepth = stack().length;
+    var sameView = Boolean(prev) && prevTab === s.tab && prevDepth === s.depth && prev.route === s.entry.route &&
+      JSON.stringify(prev.params || {}) === JSON.stringify(s.entry.params || {});
+    var newTab = s.tab;
+    var curSt = state.stacks[newTab] || [];
+    var st = curSt.slice(0, s.depth);
+    while (st.length < s.depth) st.push(rootEntry(newTab));
     st[s.depth - 1] = clone(s.entry);
-    state.stacks[state.tab] = st;
+    state.stacks[newTab] = st;
+    state.tab = newTab;
     var prevSheet = state.sheet;
-    state.sheet = s.sheet ? s.sheet.name : null;
-    if (s.sheet) {
-      if (!ui._sheet || prevSheet !== state.sheet || ui._sheetName !== state.sheet) showSheet(s.sheet.name, (s.sheet.params) || {});
-    } else {
-      ui.closeSheet(true);
+    var newSheet = s.sheet ? s.sheet.name : null;
+    state.sheet = newSheet;
+    if (sameView) {
+      /* 같은 화면에서 시트만 열고 닫은 경우 — 화면은 그대로 두고 시트만 바꾼다(스크롤·지도 유지) */
+      if (s.sheet) {
+        if (prevSheet !== newSheet || ui._sheetName !== newSheet || !ui.sheetOpen()) showSheet(newSheet, (s.sheet.params) || {});
+      } else {
+        ui.closeSheet(true); ui._sheetName = null;
+      }
+      return;
     }
+    /* 안전망: 지역을 고른 뒤 온보딩 화면으로 되돌아가지 않는다 */
+    var top = current();
+    if (!store.isFirstRun() && ONBOARD_ROUTES[top.route]) {
+      state.tab = 'home';
+      state.stacks.home = [rootEntry('home')];
+      state.sheet = null; ui.closeSheet(true); ui._sheetName = null;
+      try { var snapH = snapshot(); snapH.idx = typeof s.idx === 'number' ? s.idx : 1; history.replaceState(snapH, '', hashFor(current())); } catch (err) {}
+      render({ scrollTop: true });
+      return;
+    }
+    if (newSheet) showSheet(newSheet, (s.sheet && s.sheet.params) || {});
+    else { ui.closeSheet(true); ui._sheetName = null; }
     render({ restore: true });
-    if (state.pendingSheet) {
-      var p = state.pendingSheet; state.pendingSheet = null;
-      setTimeout(function () { app.openSheet(typeof p === 'string' ? p : p.name, (p && p.params) || undefined); }, 30);
-    }
   });
 
   /* ── 초기 해시 파싱 ── */
@@ -358,9 +493,18 @@
     state.tab = tabKey;
     var entry = { route: route, params: info.params || {}, sheet: null, scrollY: 0 };
     state.stacks[tabKey] = [rootEntry(tabKey)];
-    if (route !== ROOT_OF[tabKey]) state.stacks[tabKey].push(entry);
+    if (route === 'benefits' && info.params && info.params.sub) {
+      /* v6.2: 혜택 하위 분류 딥링크는 [혜택 타일 그리드, 하위 목록] 두 칸으로 — 뒤로가기 시 타일 그리드로 */
+      state.stacks[tabKey].push(entry);
+    } else if (route !== ROOT_OF[tabKey]) state.stacks[tabKey].push(entry);
     else state.stacks[tabKey][0] = entry;
-    try { history.replaceState(snapshot(), '', hashFor(entry)); } catch (e) {}
+    /* v6.2: 히스토리 맨 아래에 가드 칸을 깔고, 현재 탭 스택만큼 화면 칸을 쌓는다 */
+    try { history.replaceState({ nkGuard: 1, idx: 0 }, '', location.pathname + location.search); } catch (e) {}
+    var stB = state.stacks[tabKey];
+    for (var i = 0; i < stB.length; i++) {
+      var snapI = { nk: 1, tab: tabKey, depth: i + 1, entry: clone(stB[i]), sheet: stB[i].sheet ? clone(stB[i].sheet) : null, idx: i + 1 };
+      try { history.pushState(snapI, '', hashFor(stB[i])); } catch (e) {}
+    }
     render({});
     if (info.sheet) { var ps = info.sheet; setTimeout(function () { app.openSheet(ps); }, 60); }
   }

@@ -59,10 +59,25 @@
   function loadGov24() {
     var province = NK.store.region || '';
     var fileKey = province ? (GOV24_FILES[province] || '') : '';
-    return memo('gov24:' + (fileKey || 'national'), function () {
+    /* v6.2: '전국' 선택 시 전국 공통 + 17개 시·도 지역 혜택 파일을 모두 합쳐 전국 자료를 보여 준다 */
+    var nationwide = NK.store.isNationwide && NK.store.isNationwide;
+    return memo('gov24:' + (nationwide ? 'all' : (fileKey || 'national')), function () {
       return fetchJSON('data/gov24-benefits.json').then(function (national) {
         var benefits = (national.benefits || []).slice();
         var meta = national.meta || {};
+        if (nationwide) {
+          var keys = [];
+          for (var pv in GOV24_FILES) { if (keys.indexOf(GOV24_FILES[pv]) < 0) keys.push(GOV24_FILES[pv]); }
+          return Promise.all(keys.map(function (k) {
+            return fetchJSON('data/gov24-benefits-' + k + '.json').then(function (regional) {
+              return (regional && Array.isArray(regional.benefits)) ? regional.benefits : [];
+            }).catch(function () { return []; });
+          })).then(function (lists) {
+            lists.forEach(function (l) { benefits = benefits.concat(l); });
+            var m = {}; for (var k in meta) m[k] = meta[k]; m.loadedProvince = '전국';
+            return normalize('gov24', benefits, m);
+          });
+        }
         if (!fileKey) return normalize('gov24', benefits, meta);
         return fetchJSON('data/gov24-benefits-' + fileKey + '.json').then(function (regional) {
           if (regional && Array.isArray(regional.benefits)) benefits = benefits.concat(regional.benefits);
@@ -164,7 +179,7 @@
       /* V4.1: 개인 혜택(gov24)은 전국 공통 혜택 + 시·도 + 해당 시·군·구를 함께 보여 준다.
          (기존에는 시·군·구 항목이 하나라도 있으면 전국·시·도 혜택이 빠져 목록이 너무 좁아졌다.) */
       if (cat === 'gov24') {
-        if (!province) return { items: items.slice(), scope: 'all', note: '', payload: payload };
+        if (!province) return { items: items.slice(), scope: NK.store.isNationwide ? 'nationwide' : 'all', note: NK.store.isNationwide ? '전국 공통·지역 혜택 전체' : '', payload: payload };
         var govItems = items.filter(function (it) {
           var pv = String(it.region || '').trim();
           if (!pv) return true;

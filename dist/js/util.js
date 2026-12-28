@@ -174,6 +174,29 @@
   }
   function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
+  /* v6.2: 업체 사이트가 없는 곳도 ‘네이버·카카오에서 업체 검색’으로 찾아볼 수 있게 — 지역+업체명 검색 링크 */
+  function companyQuery(item) {
+    item = item || {};
+    var name = String(item.name || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    var addr = String(item.address || '').replace(/\([^()]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    return [name, addr].filter(Boolean).join(' ');
+  }
+  function companySearchLinks(item) {
+    var q = companyQuery(item);
+    return {
+      query: q,
+      naver: 'https://search.naver.com/search.naver?query=' + encodeURIComponent(q),
+      kakao: 'https://search.daum.net/search?w=tot&q=' + encodeURIComponent(q)
+    };
+  }
+  /* 외부 링크 열기 — Android WebView(GonggongmoaBridge)는 location 이동, 브라우저는 새 창 */
+  function openExternal(url) {
+    var b = window.GonggongmoaBridge;
+    if (b && typeof b.syncFavorites === 'function') { try { window.location.href = url; } catch (e) {} return 'app'; }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    return 'web';
+  }
+  NK.companySearchLinks = companySearchLinks; NK.openExternal = openExternal;
   NK.h = h; NK.icon = icon; NK.cityMapPreview = cityMapPreview; NK.ICONS = ICONS;
-  NK.util = { todayKst: todayKst, parseDate: parseDate, dateLabel: dateLabel, dotDate: dotDate, dday: dday, won: won, dist: dist, distLabel: distLabel, validCoords: validCoords, cleanPhone: cleanPhone, telHref: telHref, debounce: debounce, hashStr: hashStr, norm: norm };
+  NK.util = { todayKst: todayKst, parseDate: parseDate, dateLabel: dateLabel, dotDate: dotDate, dday: dday, won: won, dist: dist, distLabel: distLabel, validCoords: validCoords, cleanPhone: cleanPhone, telHref: telHref, debounce: debounce, hashStr: hashStr, norm: norm, companySearchLinks: companySearchLinks };
 })();

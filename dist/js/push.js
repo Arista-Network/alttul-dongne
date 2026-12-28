@@ -338,7 +338,7 @@
         if (ctx.isCurrent()) NK.app.refresh();
       });
       root.appendChild(swRow);
-      root.appendChild(h('p', { class: 'note', text: '약 12시간마다 확인해요. 절전이나 네트워크 상태에 따라 늦어질 수 있어요.' }));
+      /* v6.2: ‘약 12시간마다…’ 부가 설명 제거 — 상태(켜짐/꺼짐)만 남긴다 */
       root.appendChild(h('div', { class: 'rows' },
         ui.row({ icon: 'heart', title: '확인할 조건 관리', onClick: function () { ctx.navigate('conditions'); } }),
         ui.row({ icon: 'settings', title: '앱 알림 권한', onClick: function () { ctx.navigate('permissionguide'); } })));
@@ -353,7 +353,6 @@
         ui.row({ icon: 'bell', title: '새 소식 알림 설정', sub: '웹 푸시로 새 소식 받기', onClick: function () { ctx.navigate('notify'); } }),
         ui.row({ icon: 'heart', title: '확인할 조건 관리', sub: '내 조건과 관심 키워드', onClick: function () { ctx.navigate('conditions'); } }),
         ui.row({ icon: 'settings', title: '알림 허용 방법', sub: '브라우저·아이폰·Android 앱별 안내', onClick: function () { ctx.navigate('permissionguide'); } })));
-      root.appendChild(h('p', { class: 'note', text: 'Android 앱에서는 알림 권한이 허용된 경우에만 약 12시간마다 변경을 확인해 알려드려요.' }));
     }
     return root;
   };

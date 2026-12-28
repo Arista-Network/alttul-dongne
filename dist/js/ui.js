@@ -255,7 +255,8 @@
     var center = opts.center || [36.4, 127.8];
     var zoom = opts.zoom || (opts.center ? 14 : 7);
     var level = zoomToLevel(zoom);
-    var map = null, overlays = [], markers = [];
+    var map = null, overlays = [], markers = [], extraOverlays = [];
+    var paintPinsFn = null;
     var destroyed = false, failed = false, ready = false;
     function fail() {
       if (destroyed || failed) return;
@@ -293,30 +294,39 @@
           zoomOut.addEventListener('click', function () { try { if (map) map.setLevel(Math.min(14, map.getLevel() + 1)); } catch (e) {} });
           var zoomCtl = h('div', { class: 'map-zoom', role: 'group', aria: { label: '지도 확대·축소' } }, zoomIn, zoomOut);
           host.appendChild(zoomCtl);
-          var pts = (opts.items || []).filter(function (it) { return U.validCoords(it.lat, it.lng); }).slice(0, 80);
-          pts.forEach(function (it) {
-            var selected = opts.selectedKey && opts.selectedKey === it.key;
-            var pin = document.createElement('div');
-            pin.className = 'nk-pin' + (selected ? ' selected' : '');
-            pin.setAttribute('role', 'button');
-            pin.setAttribute('tabindex', '0');
-            pin.setAttribute('aria-label', (it.name || '지도 핀') + ' 선택');
-            pin.title = it.name || '';
-            pin.setAttribute('data-lat', String(it.lat));
-            pin.setAttribute('data-lng', String(it.lng));
-            if (opts.onPick) {
-              pin.addEventListener('click', function (ev) { ev.stopPropagation(); opts.onPick(it); });
-              pin.addEventListener('keydown', function (ev) {
-                if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); opts.onPick(it); }
+          /* v6.2: 핀을 다시 그릴 수 있게 paintPins 로 분리 — 지도 범위(getBounds)가 바뀌면 handle.setItems 로 교체 */
+          function paintPins(list) {
+            for (var i = 0; i < markers.length; i++) { try { markers[i].setMap(null); } catch (e) {} }
+            markers = [];
+            var pts = (list || []).filter(function (it) { return U.validCoords(it.lat, it.lng); }).slice(0, 80);
+            pts.forEach(function (it) {
+              var selected = opts.selectedKey && opts.selectedKey === it.key;
+              var pin = document.createElement('div');
+              pin.className = 'nk-pin' + (selected ? ' selected' : '');
+              pin.setAttribute('role', 'button');
+              pin.setAttribute('tabindex', '0');
+              pin.setAttribute('aria-label', (it.name || '지도 핀') + ' 선택');
+              pin.title = it.name || '';
+              pin.setAttribute('data-lat', String(it.lat));
+              pin.setAttribute('data-lng', String(it.lng));
+              if (opts.onPick) {
+                pin.addEventListener('click', function (ev) { ev.stopPropagation(); opts.onPick(it); });
+                pin.addEventListener('keydown', function (ev) {
+                  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); opts.onPick(it); }
+                });
+              }
+              var ov = new K.CustomOverlay({
+                position: new K.LatLng(Number(it.lat), Number(it.lng)),
+                content: pin, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 10 : 1
               });
-            }
-            var ov = new K.CustomOverlay({
-              position: new K.LatLng(Number(it.lat), Number(it.lng)),
-              content: pin, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: selected ? 10 : 1
+              ov.setMap(map);
+              markers.push(ov);
             });
-            ov.setMap(map);
-            overlays.push(ov); markers.push(ov);
-          });
+            overlays = markers.concat(extraOverlays);
+            if (handle) handle.markers = markers;
+          }
+          paintPinsFn = paintPins;
+          paintPins(opts.items || []);
           try { el.__nkMap = map; } catch (e) {}
           if (opts.youAreHere) {
             try {
@@ -328,14 +338,29 @@
                 content: here, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5
               });
               hov.setMap(map);
-              overlays.push(hov);
+              extraOverlays.push(hov);
+              overlays = overlays.concat([hov]);
+              if (handle) handle.map = map;
             } catch (e) {}
           }
+          if (handle) handle.map = map;
           if (opts.onMoveEnd) {
             K.event.addListener(map, 'idle', function () {
-              try { var c = map.getCenter(); opts.onMoveEnd([c.getLat(), c.getLng()], levelToZoom(map.getLevel())); } catch (e) {}
+              try {
+                var c = map.getCenter();
+                var bounds = null;
+                try {
+                  var b = map.getBounds();
+                  if (b) {
+                    var sw = b.getSouthWest(), ne = b.getNorthEast();
+                    bounds = { sw: [sw.getLat(), sw.getLng()], ne: [ne.getLat(), ne.getLng()] };
+                  }
+                } catch (be) {}
+                opts.onMoveEnd([c.getLat(), c.getLng()], levelToZoom(map.getLevel()), bounds);
+              } catch (e) {}
             });
           }
+          if (opts.onReady) { try { opts.onReady(); } catch (e) {} }
           /* 첫 타일이 실제로 그려졌는지 확인 — 도메인 미등록·차단이면 안내 문구로 폴백 */
           var okTimer = setTimeout(function () { if (!ready) fail(); }, 9000);
           var onTiles = function () {
@@ -363,17 +388,28 @@
       setTimeout(whenAttached, 30);
     }
     whenAttached();
-    return {
-      map: map, markers: markers,
+    var handle = {
+      map: null, markers: markers,
+      /* v6.2: 보이는 범위가 바뀌었을 때 핀 목록만 교체(지도·중심·줌은 그대로) */
+      setItems: function (list) {
+        if (destroyed || !paintPinsFn) return false;
+        try { paintPinsFn(list); handle.markers = markers; return true; } catch (e) { return false; }
+      },
+      getBounds: function () {
+        try { if (!map) return null; var b = map.getBounds(); var sw = b.getSouthWest(), ne = b.getNorthEast(); return { sw: [sw.getLat(), sw.getLng()], ne: [ne.getLat(), ne.getLng()] }; } catch (e) { return null; }
+      },
+      getMap: function () { return map; },
       destroy: function () {
         destroyed = true;
         for (var i = 0; i < overlays.length; i++) { try { overlays[i].setMap(null); } catch (e) {} }
-        overlays = []; markers = []; map = null;
+        overlays = []; markers = []; extraOverlays = []; map = null;
         try { delete el.__nkMap; } catch (e) {}
         host.replaceChildren();
         if (addedRel) { try { host.classList.remove('map-host-rel'); } catch (e) {} }
       }
     };
+    if (map) handle.map = map;
+    return handle;
   };
 
   /* localStorage 래퍼 등 공용 */

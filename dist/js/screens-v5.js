@@ -28,6 +28,26 @@
   function currentEntry() { var st = stackNow(); return st[st.length - 1]; }
   function goHome(ctx) { app.switchTab('home'); }
   function copyText(text, msg) { if (NK.copyText) NK.copyText(text, msg); }
+  /* v6.2: 업체 사이트가 없는 곳 — 네이버·카카오 검색으로 찾아보기 */
+  function openPlaceSearch(url) {
+    if (NK.openExternal) {
+      var mode = NK.openExternal(url);
+      ui.toast(mode === 'app' ? '외부 앱에서 열었어요. 돌아오면 이 화면 그대로예요' : '새 창에서 열었어요');
+    } else {
+      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+      ui.toast('새 창에서 열었어요');
+    }
+  }
+  function addCompanySearch(root, name, address) {
+    var sl = U.companySearchLinks ? U.companySearchLinks({ name: name, address: address }) : null;
+    if (!sl || !sl.query) return;
+    root.appendChild(h('h3', { class: 'sec-title', text: '네이버·카카오에서 업체 검색' }));
+    var row = h('div', { class: 'btn-row v62-websearch-row' });
+    row.appendChild(mkBtn('네이버에서 검색', 'btn-outline', function () { openPlaceSearch(sl.naver); }));
+    row.appendChild(mkBtn('카카오에서 검색', 'btn-outline', function () { openPlaceSearch(sl.kakao); }));
+    root.appendChild(row);
+    root.appendChild(note('“' + sl.query + '”로 검색해요.'));
+  }
 
   /* ══════════════ 홈 (V5 통합 레이아웃) ══════════════ */
   function homeRegionCard(ctx) {
@@ -1581,6 +1601,7 @@
       if (phone) rows.appendChild(ui.row({ icon: 'phone', title: '전화 문의', sub: it.phone, onClick: function () { ctx.navigate('phone', { tel: phone, name: it.name }); } }));
       if (link) rows.appendChild(ui.row({ icon: 'list', title: '공식 안내', sub: link.label, onClick: function () { ctx.navigate('external', { url: link.url, label: link.label }); } }));
       root.appendChild(rows);
+      addCompanySearch(root, it.name, addr);
       if (!phone) root.appendChild(note('전화번호가 제공되지 않아 공식 안내에서 확인해 주세요.'));
       var btns = h('div', { class: 'btn-row' });
       btns.appendChild(mkBtn('목록으로', 'btn-outline', function () { ctx.navigate(def.list, {}); }));
