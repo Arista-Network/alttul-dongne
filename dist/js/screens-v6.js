@@ -56,20 +56,37 @@
   NK.v6mapLinks = mapLinks;
 
   /* ══════════ 탭 1: 주변 (첫 화면) ══════════ */
+  /* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드. '무료주차'는 cat='parking' + free='1' (주소 해시 파라미터도 기존과 같은 cat·free) */
   var HOME_CATS = [
-    { key: '', label: '전체' }, { key: 'parking', label: '주차장' }, { key: 'toilets', label: '화장실' }, { key: 'shops', label: '착한가격' }
+    { key: '', label: '전체', icon: 'grid' },
+    { key: 'parking', label: '주차장', icon: 'parking' },
+    { key: 'free', label: '무료주차', icon: 'coin', cat: 'parking', free: '1' },
+    { key: 'toilets', label: '화장실', icon: 'toilet' },
+    { key: 'shops', label: '착한가격', icon: 'tag' },
+    { key: 'facilities', label: '공공시설', icon: 'home' },
+    { key: 'rental', label: '물품대여', icon: 'layers' }
   ];
+  var HOME_CAT_KEYS = ['', 'parking', 'toilets', 'shops', 'facilities', 'rental'];
   var DETAIL_OF = { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail' };
   function detailRoute(cat) { return DETAIL_OF[cat] || data.detailRouteFor(cat); }
 
+  /* v6.4: 주소 해시의 cat·free를 정리한다 (free는 주차장에만 적용, 나머지 분류에 붙은 free='1'은 무시) */
+  function homeFilter(ctx) {
+    var p = ctx.params || {};
+    var cat = HOME_CAT_KEYS.indexOf(p.cat || '') > -1 ? (p.cat || '') : '';
+    var free = (cat === 'parking' && p.free === '1') ? '1' : '';
+    return { cat: cat, free: free };
+  }
+  /* v6.4: '전체'는 기존처럼 주차장·화장실·착한가격만 — 공공시설(7,237건·4.6MB)까지 넣으면 첫 로드가 무거워지고
+     회의실·강당 단위로 같은 건물에 핀이 몰려(군포 109건) 지도 핀 80개 한도를 잡아먹어서 뺐다. 공공시설은 전용 필터로 본다. */
   function homeCats(ctx) {
-    var cat = ctx.params.cat || '';
-    if (cat === 'parking' || cat === 'toilets' || cat === 'shops') return [cat];
+    var f = homeFilter(ctx);
+    if (f.cat) return [f.cat];
     return ['parking', 'toilets', 'shops'];
   }
   function homeLoad(ctx) {
     var cats = homeCats(ctx);
-    var p = ctx.params || {};
+    var f = homeFilter(ctx);
     return Promise.all(cats.map(function (c) {
       return data.places(c, {}).then(function (res) { return { cat: c, items: res.items, note: res.note, scope: res.scope }; })
         .catch(function () { return { cat: c, items: [], note: '', scope: 'none', failed: true }; });
@@ -77,7 +94,7 @@
       var all = [], notes = [];
       groups.forEach(function (g) {
         var items = g.items;
-        if (p.free === '1') items = items.filter(function (it) { return String((it.raw || {}).fee || '') === '무료'; });
+        if (f.free === '1') items = items.filter(function (it) { return String((it.raw || {}).fee || '') === '무료'; });
         all = all.concat(items);
         if (g.note && cats.length === 1) notes.push(g.note);
       });
@@ -146,7 +163,9 @@
 
   function homeView(ctx) {
     var p = ctx.params || {};
-    var cat = HOME_CATS.some(function (c) { return c.key === p.cat; }) ? (p.cat || '') : '';
+    var f = homeFilter(ctx);
+    var cat = f.cat, free = f.free;
+    var activeKey = (cat === 'parking' && free === '1') ? 'free' : cat;
     var view = p.view === 'list' ? 'list' : 'map';
     ctx.chrome({ brand: true, title: '동네콕', back: false });
     var root = h('div', { class: 'v6-home' });
@@ -166,26 +185,29 @@
     root.appendChild(h('div', { class: 'search-field v6-search' }, icon('search'), field,
       h('button', { type: 'button', class: 'v6-search-go', text: '검색', aria: { label: '검색' }, on: { click: submitSearch } })));
 
-    /* 분류 칩 4개 (+전체) */
+    /* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드 (점선 '혜택' 칩은 하단 탭과 중복이라 뺐다) */
     var chips = h('div', { class: 'chips-wrap v6-home-chips', role: 'group', 'aria-label': '주변 분류' });
     HOME_CATS.forEach(function (c) {
-      var b = h('button', { type: 'button', text: c.label, attrs: { 'aria-pressed': String(cat === c.key) } });
+      var on = activeKey === c.key;
+      var b = h('button', { type: 'button', class: 'v64-filter-chip', attrs: { 'aria-pressed': String(on) } },
+        icon(c.icon, 'v64-chip-ic'), h('span', { class: 'v64-chip-label', text: c.label }));
       b.addEventListener('click', function () {
-        if (cat === c.key) return;
-        var next = {}; if (c.key) next.cat = c.key; if (view === 'list') next.view = 'list'; if (p.free === '1') next.free = '1';
+        if (on) return;
+        var next = {};
+        var nextCat = c.cat !== undefined ? c.cat : c.key;
+        if (nextCat) next.cat = nextCat;
+        if (c.free) next.free = '1';
+        if (view === 'list') next.view = 'list';
         ctx.replace('home', next);
       });
       chips.appendChild(b);
     });
-    var benChip = h('button', { type: 'button', class: 'v6-chip-benefit', text: '혜택', attrs: { 'aria-pressed': 'false' } });
-    benChip.addEventListener('click', function () { app.switchTab('benefits'); });
-    chips.appendChild(benChip);
     root.appendChild(chips);
 
     /* 지도/목록 + 내 위치 */
     var tools = h('div', { class: 'v6-home-tools' });
     tools.appendChild(ui.seg([{ key: 'map', label: '지도' }, { key: 'list', label: '목록' }], view, function (key) {
-      var next = {}; if (cat) next.cat = cat; if (key === 'list') next.view = 'list'; if (p.free === '1') next.free = '1';
+      var next = {}; if (cat) next.cat = cat; if (free) next.free = free; if (key === 'list') next.view = 'list';
       ctx.replace('home', next);
     }, '보기 방식', { track: true }));
     var locBtn = mkBtn('내 위치', 'btn-outline v6-loc-btn', openLocate, 'pin');
@@ -219,17 +241,12 @@
       var page = { items: view === 'list' ? res.rows : res.rows, expanded: INIT, boundsMode: false };
       var mapH = null;
       var lastBoundsKey = '';
-      var freeBtnEl = null;
-      if (cat === 'parking') {
-        freeBtnEl = mkBtn(p.free === '1' ? '전체 주차장' : '무료 주차장만', 'btn-outline v62-free-btn', function () {
-          var next = { cat: 'parking' }; if (view === 'list') next.view = 'list'; if (p.free !== '1') next.free = '1';
-          ctx.replace('home', next);
-        });
-      }
+      /* v6.4: 하단 '무료 주차장만' 버튼은 상단 '무료주차' 필터로 옮겼다(중복 제거) */
+      var ROW_ICON = { shops: 'tag', facilities: 'home', rental: 'layers' };
       function makeRow(r) {
         var item = r.item;
         return ui.row({
-          icon: item.cat === 'shops' ? 'tag' : 'pin', title: item.name, sub: rowSubFor(item, r, res.hasGps),
+          icon: ROW_ICON[item.cat] || 'pin', title: item.name, sub: rowSubFor(item, r, res.hasGps),
           onClick: function () { ctx.navigate(detailRoute(item.cat), { cat: item.cat, id: item.id }); }
         });
       }
@@ -268,10 +285,6 @@
         } else if (rows.length > LIST_MAX) {
           listBox.appendChild(note('가까운 ' + LIST_MAX + '곳만 보여 드려요. 분류나 검색으로 좁혀 보세요.'));
         }
-        if (freeBtnEl) {
-          listBox.appendChild(h('div', { class: 'pad-bottom' }));
-          listBox.appendChild(freeBtnEl);
-        }
       }
       function applyBounds(b, force) {
         if (!b || !ctx.isCurrent()) return;
@@ -299,7 +312,12 @@
 
       if (view === 'map') {
         if (!withCoords.length) {
-          mapHost.appendChild(pageState('pin', '지도에 표시할 곳이 없어요', '이 지역에 좌표가 있는 자료가 아직 없어요.', [{ label: '목록으로 보기', primary: true, onClick: function () { ctx.replace('home', Object.assign({}, p, { view: 'list' })); } }]));
+          if (total > 0) {
+            /* v6.4: 물품 대여처럼 좌표 없이 주소만 있는 자료 — 목록은 아래에 그대로 보이지만 지도에는 핀을 못 찍는다 */
+            mapHost.appendChild(pageState('pin', '지도에 표시할 좌표가 없어요', '주소로만 안내하는 자료예요. 아래 목록에서 확인해 주세요.'));
+          } else {
+            mapHost.appendChild(pageState('pin', '지도에 표시할 곳이 없어요', '이 지역에 좌표가 있는 자료가 아직 없어요.', [{ label: '목록으로 보기', primary: true, onClick: function () { ctx.replace('home', Object.assign({}, p, { view: 'list' })); } }]));
+          }
         } else {
           var failed = false;
           mapH = ui.mapView(mapHost, {
@@ -1510,7 +1528,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.3', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.4', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1518,11 +1536,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.3';
+    var ver = '6.4';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.3 (앱 ' + v + ')';
+        if (v) ver = '6.4 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');

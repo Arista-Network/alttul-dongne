@@ -11,11 +11,22 @@ html { font-size: 15px; }
 .v6-home > *, .v6-benefits > *, .v6-fav > *, .v6-shops > *, .v6-results > * { min-width: 0; }
 .v6-search { margin: 0; }
 .v6-search-go { flex: none; min-height: 44px; padding: 0 12px; margin-right: -6px; color: var(--accent); font-size: .93rem; font-weight: 800; }
-/* 분류 칩 5개(전체·주차장·화장실·착한가격·혜택)를 360px에서도 한 줄로 — 넘치면 가로 스크롤 */
-.v6-home-chips { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 0; padding: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.v6-home-chips::-webkit-scrollbar { display: none; }
-.v6-home-chips button { flex: none; padding: 8px 10px; min-height: 48px; }
-.v6-chip-benefit { border-style: dashed !important; color: var(--accent); }
+/* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드 (구 가로 스크롤 1줄·점선 혜택 칩 대체) */
+.v6-home-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; overflow: visible; }
+.v6-home-chips button.v64-filter-chip { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 46px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: .84rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.v6-home-chips button.v64-filter-chip:active { filter: brightness(.96); }
+.v64-chip-ic { width: 17px; height: 17px; flex: none; color: var(--sub); }
+.v64-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.v6-home-chips button.v64-filter-chip[aria-pressed="true"] { background: linear-gradient(180deg, #0a8547 0%, #056338 100%); border-color: transparent; color: #fff; font-weight: 850; box-shadow: 0 3px 8px rgba(0, 119, 59, .24); }
+.v6-home-chips button.v64-filter-chip[aria-pressed="true"] .v64-chip-ic { color: #fff; }
+html[data-night="1"] .v6-home-chips button.v64-filter-chip[aria-pressed="true"] { background: linear-gradient(180deg, #0c8f4e 0%, #066a3b 100%); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .38); }
+@media (max-width: 359px) {
+  .v6-home-chips { gap: 4px; }
+  .v6-home-chips button.v64-filter-chip { gap: 2px; padding: 6px 2px; font-size: .76rem; }
+  .v64-chip-ic { width: 14px; height: 14px; }
+}
+html[data-font="large"] .v6-home-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-font="huge"] .v6-home-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .v6-home-tools { display: flex; align-items: stretch; gap: 8px; margin: 0; }
 .v6-home-tools .seg { flex: 1 1 auto; min-width: 0; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .v6-loc-btn { flex: 0 0 auto; width: auto; min-height: 56px; padding: 0 12px; gap: 4px; font-weight: 750; }
@@ -217,3 +228,10 @@ html[data-font="huge"] .v63-card-grid { grid-template-columns: 1fr; }
 .v63-copy-row { display: flex; gap: 7px; padding: 0 2px 10px; }
 .v63-copy-btn { flex: 1 1 0; min-height: 44px; justify-content: center; gap: 5px; padding: 6px 8px; font-size: .86rem; font-weight: 700; }
 .v63-copy-btn svg { width: 16px; height: 16px; }
+
+/* ══════════ v6.4 ══════════ */
+/* ── '지도 / 목록' 등 track 세그먼트: 활성 버튼을 초록 배경 + 선명한 흰 글씨로 (라이트·다크 공통) ── */
+.seg.track button { color: var(--sub); }
+.seg.track button[aria-selected="true"] { background: linear-gradient(180deg, #0a8547 0%, #056338 100%); color: #fff; box-shadow: 0 2px 6px rgba(0, 119, 59, .28); font-weight: 850; }
+html[data-night="1"] .seg.track button[aria-selected="true"] { background: linear-gradient(180deg, #0c8f4e 0%, #066a3b 100%); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .42); }
+html[data-night="1"] .seg.track { background: #1b212d; }

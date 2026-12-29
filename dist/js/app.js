@@ -443,7 +443,7 @@
     /* ── V6.0: 탭 3개(주변·혜택·관심) — 옛 라우트·딥링크는 새 화면/시트로 안전하게 보낸다 ── */
     if (r === 'home' || r === 'fold' || r === 'start' || r === 'benefits' || r === 'fav' || r === 'settings' || r === 'about' || r === 'region' || r === 'regions' || r === 'district' || r === 'seoul' || r === 'incheon' || r === 'search' || r === 'results' || r === 'theme' || r === 'font' || r === 'privacy' || r === 'help' || r === 'external' || r === 'phone' || r === 'directions' || r === 'shops' || r === 'shopdetail' || r === 'notify' || r === 'permissionguide' || r === 'androidnotify' || r === 'saved') return { route: r, params: p };
     if (r === 'map' || r === 'list' || r === 'open' || r === 'lower' || r === 'menu' || r === 'all' || r === 'edit' || r === 'order') return home(r === 'map' || r === 'list' || r === 'open' ? { cat: p.filter || p.cat || '' } : {});
-    if (r === 'parking' || r === 'parklist' || r === 'parkpin' || r === 'freepark') return home({ cat: 'parking', view: r === 'parking' ? 'map' : 'list' });
+    if (r === 'parking' || r === 'parklist' || r === 'parkpin' || r === 'freepark') return home(Object.assign({ cat: 'parking', view: r === 'parking' ? 'map' : 'list' }, r === 'freepark' ? { free: '1' } : {}));
     if (r === 'toilets' || r === 'toiletsMap') return home({ cat: 'toilets' });
     if (r === 'shopsMap' || r === 'shopPins' || r === 'shopMatch' || r === 'menuFirst' || r === 'shopSelection' || r === 'filtersShop' || r === 'limits') return home({ cat: 'shops' });
     if (r === 'shopCost') return { route: 'shops', params: { q: p.q || '', budget: p.budget || '', sort: p.sort || '' } };
