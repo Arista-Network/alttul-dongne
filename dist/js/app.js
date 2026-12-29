@@ -430,7 +430,7 @@
   }
   function legacy(info) {
     var r = info.route, p = info.params || {};
-    function home(extra) { var o = {}; for (var k in p) if (['cat','view','free','q','sort'].indexOf(k) > -1) o[k] = p[k]; return { route: 'home', params: Object.assign(o, extra || {}) }; }
+    function home(extra) { var o = {}; for (var k in p) if (['cat','view','free','q','sort','fuel'].indexOf(k) > -1) o[k] = p[k]; return { route: 'home', params: Object.assign(o, extra || {}) }; }
     function ben(sub) { return { route: 'benefits', params: sub ? { sub: sub } : {} }; }
     function favSheet(sheet) { return { route: 'fav', params: {}, sheet: sheet || null }; }
     if (r === 'nearby') {

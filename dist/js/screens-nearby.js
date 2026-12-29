@@ -449,7 +449,7 @@
       var info = data.detailOf(item);
       var root = h('div');
       /* V6.0: 가짜 지도 일러스트 제거 → 실제 카카오맵 미니 뷰(좌표 있을 때) 또는 위치 정보 + 외부 지도 열기 */
-      var placeLike = ['parking', 'toilets', 'shops', 'facilities', 'rental', 'energy'].indexOf(item.cat) > -1;
+      var placeLike = ['parking', 'toilets', 'shops', 'facilities', 'rental', 'energy', 'gas'].indexOf(item.cat) > -1;
       if (placeLike && U.validCoords(item.lat, item.lng)) {
         /* v6.1: .map-canvas 를 호스트에 겹쳐 쓰지 않고 감싸는 상자(.v6-mini-map)로 — 내부 지도가 46vh로 커져 잘리던 것과 핀 밀림 수정 */
         var mapHost = h('div', { class: 'v6-mini-map map-host-rel', attrs: { 'aria-label': item.name + ' 위치 지도' } });
@@ -513,6 +513,16 @@
       if (placeLike) gridBtns.push(mkOutline('주소 복사', false, function () { copyText(item.address || item.name, item.cat === 'energy' ? '복사했어요' : '주소를 복사했어요'); }));
       else if (phone) gridBtns.push(mkOutline('문의 전화', false, function () { ctx.navigate('phone', { tel: phone, name: item.name }); }));
       root.appendChild(h('div', { class: 'btn-grid' }, gridBtns));
+      /* v6.5: 주유소 — 업체 사이트가 없으니 네이버·카카오에서 주유소명으로 검색 */
+      if (item.cat === 'gas' && U.companySearchLinks) {
+        var gs = U.companySearchLinks({ name: item.name, address: item.address });
+        if (gs && gs.query) {
+          var gasWebRow = h('div', { class: 'btn-row v62-websearch-row' });
+          gasWebRow.appendChild(mkOutline('네이버에서 검색', false, function () { NK.openExternal(gs.naver); }));
+          gasWebRow.appendChild(mkOutline('카카오에서 검색', false, function () { NK.openExternal(gs.kakao); }));
+          root.appendChild(gasWebRow);
+        }
+      }
       if (item.cat === 'energy' && NK.v63 && NK.v63.portal('energy')) {
         root.appendChild(NK.v63.portalBlock(ctx, NK.v63.portal('energy')));
       }

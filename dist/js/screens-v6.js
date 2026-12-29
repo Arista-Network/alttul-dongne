@@ -56,7 +56,8 @@
   NK.v6mapLinks = mapLinks;
 
   /* ══════════ 탭 1: 주변 (첫 화면) ══════════ */
-  /* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드. '무료주차'는 cat='parking' + free='1' (주소 해시 파라미터도 기존과 같은 cat·free) */
+  /* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드. '무료주차'는 cat='parking' + free='1' (주소 해시 파라미터도 기존과 같은 cat·free)
+     v6.5: 여덟 번째 '주유소'(cat='gas') — 4열 2줄 대칭. 오피넷 가격은 이 필터를 골라야만 내려받는다. */
   var HOME_CATS = [
     { key: '', label: '전체', icon: 'grid' },
     { key: 'parking', label: '주차장', icon: 'parking' },
@@ -64,18 +65,25 @@
     { key: 'toilets', label: '화장실', icon: 'toilet' },
     { key: 'shops', label: '착한가격', icon: 'tag' },
     { key: 'facilities', label: '공공시설', icon: 'home' },
-    { key: 'rental', label: '물품대여', icon: 'layers' }
+    { key: 'rental', label: '물품대여', icon: 'layers' },
+    { key: 'gas', label: '주유소', icon: 'fuel' }
   ];
-  var HOME_CAT_KEYS = ['', 'parking', 'toilets', 'shops', 'facilities', 'rental'];
-  var DETAIL_OF = { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail' };
+  var HOME_CAT_KEYS = ['', 'parking', 'toilets', 'shops', 'facilities', 'rental', 'gas'];
+  var DETAIL_OF = { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail', gas: 'detail' };
   function detailRoute(cat) { return DETAIL_OF[cat] || data.detailRouteFor(cat); }
 
-  /* v6.4: 주소 해시의 cat·free를 정리한다 (free는 주차장에만 적용, 나머지 분류에 붙은 free='1'은 무시) */
+  /* v6.4: 주소 해시의 cat·free를 정리한다 (free는 주차장에만 적용, 나머지 분류에 붙은 free='1'은 무시)
+     v6.5: 주유소는 유종(fuel: gasoline·diesel·premium, 기본 휘발유)과 정렬(sort: price 싼순 기본 · distance 거리순)을 해시에 싣는다. */
   function homeFilter(ctx) {
     var p = ctx.params || {};
     var cat = HOME_CAT_KEYS.indexOf(p.cat || '') > -1 ? (p.cat || '') : '';
     var free = (cat === 'parking' && p.free === '1') ? '1' : '';
-    return { cat: cat, free: free };
+    var fuel = '', sort = '';
+    if (cat === 'gas') {
+      fuel = ['gasoline', 'diesel', 'premium'].indexOf(p.fuel) > -1 ? p.fuel : 'gasoline';
+      sort = p.sort === 'distance' ? 'distance' : 'price';
+    }
+    return { cat: cat, free: free, fuel: fuel, sort: sort };
   }
   /* v6.4: '전체'는 기존처럼 주차장·화장실·착한가격만 — 공공시설(7,237건·4.6MB)까지 넣으면 첫 로드가 무거워지고
      회의실·강당 단위로 같은 건물에 핀이 몰려(군포 109건) 지도 핀 80개 한도를 잡아먹어서 뺐다. 공공시설은 전용 필터로 본다. */
@@ -88,7 +96,7 @@
     var cats = homeCats(ctx);
     var f = homeFilter(ctx);
     return Promise.all(cats.map(function (c) {
-      return data.places(c, {}).then(function (res) { return { cat: c, items: res.items, note: res.note, scope: res.scope }; })
+      return data.places(c, {}).then(function (res) { return { cat: c, items: res.items, note: res.note, scope: res.scope, payload: res.payload }; })
         .catch(function () { return { cat: c, items: [], note: '', scope: 'none', failed: true }; });
     })).then(function (groups) {
       var all = [], notes = [];
@@ -101,6 +109,21 @@
       return data.activeCenter().catch(function () { return null; }).then(function (center) {
         var rows = data.withDistance(all, center);
         var hasGps = Boolean(store.place);
+        if (f.cat === 'gas') {
+          /* v6.5: 고른 유종을 파는 주유소만 · 기본은 싼순(가격 낮은순), 거리순 토글 */
+          rows = rows.filter(function (r) { return data.gasPrice(r.item, f.fuel) > 0; });
+          if (f.sort === 'distance') {
+            rows.sort(function (a, b) { return (a.distance === null ? Infinity : a.distance) - (b.distance === null ? Infinity : b.distance) || data.gasPrice(a.item, f.fuel) - data.gasPrice(b.item, f.fuel); });
+          } else {
+            rows.sort(function (a, b) {
+              return data.gasPrice(a.item, f.fuel) - data.gasPrice(b.item, f.fuel)
+                || ((a.distance === null ? Infinity : a.distance) - (b.distance === null ? Infinity : b.distance))
+                || a.item.name.localeCompare(b.item.name, 'ko');
+            });
+          }
+          var meta = (groups[0] && groups[0].payload && groups[0].payload.meta) || data.gasMeta() || {};
+          return { rows: rows, center: center, hasGps: hasGps, note: notes[0] || '', gasMeta: meta, failed: groups.every(function (g) { return g.failed; }) };
+        }
         rows = data.sortRows(rows, hasGps ? 'distance' : 'name', center, hasGps);
         return { rows: rows, center: center, hasGps: hasGps, note: notes[0] || '', failed: groups.every(function (g) { return g.failed; }) };
       });
@@ -204,15 +227,39 @@
     });
     root.appendChild(chips);
 
+    /* v6.5: 주유소 유종 선택 (휘발유 · 경유 · 고급휘발유) — 주유소 필터가 켜져 있을 때만 */
+    if (cat === 'gas') {
+      var gasFuel = h('div', { class: 'v65-gas-bar' });
+      gasFuel.appendChild(ui.seg(data.GAS_FUELS.map(function (o) { return { key: o.key, label: o.label }; }), f.fuel, function (key) {
+        var next = { cat: 'gas', fuel: key };
+        if (f.sort === 'distance') next.sort = 'distance';
+        if (view === 'list') next.view = 'list';
+        ctx.replace('home', next);
+      }, '유종', { track: true }));
+      root.appendChild(gasFuel);
+    }
+
     /* 지도/목록 + 내 위치 */
     var tools = h('div', { class: 'v6-home-tools' });
     tools.appendChild(ui.seg([{ key: 'map', label: '지도' }, { key: 'list', label: '목록' }], view, function (key) {
-      var next = {}; if (cat) next.cat = cat; if (free) next.free = free; if (key === 'list') next.view = 'list';
+      var next = {}; if (cat) next.cat = cat; if (free) next.free = free; if (f.fuel) next.fuel = f.fuel; if (f.sort === 'distance') next.sort = f.sort; if (key === 'list') next.view = 'list';
       ctx.replace('home', next);
     }, '보기 방식', { track: true }));
     var locBtn = mkBtn('내 위치', 'btn-outline v6-loc-btn', openLocate, 'pin');
     tools.appendChild(locBtn);
     root.appendChild(tools);
+
+    /* v6.5: 주유소 정렬 — 싼순(가격 낮은순) 기본 · 거리순 토글 */
+    if (cat === 'gas') {
+      var gasSort = h('div', { class: 'v65-gas-sort' });
+      gasSort.appendChild(ui.seg([{ key: 'price', label: '가격 낮은순' }, { key: 'distance', label: '거리순' }], f.sort, function (key) {
+        var next = { cat: 'gas', fuel: f.fuel };
+        if (key === 'distance') next.sort = 'distance';
+        if (view === 'list') next.view = 'list';
+        ctx.replace('home', next);
+      }, '정렬', { track: true }));
+      root.appendChild(gasSort);
+    }
 
     var mapHost = h('div', { class: 'v6-map-host' });
     var cardHost = h('div', { class: 'v6-pincard-host' });
@@ -231,7 +278,10 @@
         mapHost.replaceChildren(pageState('warning', '주변 정보를 불러오지 못했어요', '연결을 확인하고 다시 시도해 주세요.', [{ label: '다시 시도', primary: true, onClick: function () { app.refresh(); } }]));
         return root;
       }
-      if (res.note) status.textContent = res.note;
+      if (res.gasMeta) {
+        var gm = res.gasMeta || {};
+        status.textContent = (gm.as_of ? '가격 기준일 ' + gm.as_of + ' · ' : '') + '출처: 한국석유공사 오피넷(opinet.co.kr)' + (res.note ? ' · ' + res.note : '');
+      } else if (res.note) status.textContent = res.note;
       var total = res.rows.length;
       var withCoords = res.rows.filter(function (r) { return U.validCoords(r.item.lat, r.item.lng); });
       var LIST_MAX = 60;
@@ -243,8 +293,27 @@
       var lastBoundsKey = '';
       /* v6.4: 하단 '무료 주차장만' 버튼은 상단 '무료주차' 필터로 옮겼다(중복 제거) */
       var ROW_ICON = { shops: 'tag', facilities: 'home', rental: 'layers' };
+      /* v6.5: 주유소 전용 행 — 상호 · 유종별 가격(선택 유종 강조) · 상표/셀프/거리 · 주소 */
+      function makeGasRow(r) {
+        var it = r.item, raw = it.raw || {};
+        var main = h('span', { class: 'row-main' });
+        main.appendChild(h('span', { class: 'row-title', text: it.name }));
+        var price = h('span', { class: 'v65-gas-price' });
+        data.GAS_FUELS.forEach(function (fu) {
+          var pv = data.gasPrice(it, fu.key);
+          if (pv > 0) price.appendChild(h('span', { class: 'v65-price' + (fu.key === f.fuel ? ' on' : ''), text: fu.label + ' ' + U.won(pv) }));
+        });
+        main.appendChild(price);
+        var metaParts = [raw.brand || '', raw.self ? '셀프' : '일반'];
+        if (r.distance !== null && r.distance !== undefined && (res.hasGps || f.sort === 'distance')) metaParts.push(U.distLabel(r.distance));
+        main.appendChild(h('span', { class: 'row-sub', text: metaParts.filter(Boolean).join(' · ') }));
+        main.appendChild(h('span', { class: 'row-sub v65-gas-addr', text: it.address }));
+        return h('button', { type: 'button', class: 'row v65-gas-row', on: { click: function () { ctx.navigate(detailRoute(it.cat), { cat: it.cat, id: it.id }); } } },
+          h('span', { class: 'row-ic' }, icon('fuel')), main, icon('arrow', 'chev'));
+      }
       function makeRow(r) {
         var item = r.item;
+        if (item.cat === 'gas') return makeGasRow(r);
         return ui.row({
           icon: ROW_ICON[item.cat] || 'pin', title: item.name, sub: rowSubFor(item, r, res.hasGps),
           onClick: function () { ctx.navigate(detailRoute(item.cat), { cat: item.cat, id: item.id }); }
@@ -1471,6 +1540,89 @@
     });
   };
 
+  /* v6.5: 주유소 상세 — #detail?cat=gas&id=... (공공시설 상세 S.detail 은 cat=gas 일 때만 이 화면으로 분기)
+     상표 · 유종별 가격 · 셀프 여부 · 주소 복사 · 네이버/카카오 검색 · 가격 기준일 · 출처(한국석유공사 오피넷) */
+  var baseDetail = S.detail;
+  function gasDetailView(ctx) {
+    var id = (ctx.params || {}).id || '';
+    if (!id) return ui.state({ icon: 'fuel', title: '자료를 찾을 수 없어요', desc: '목록에서 주유소를 골라 주세요.', actions: [{ label: '주변으로', primary: true, onClick: function () { app.switchTab('home'); } }] });
+    return data.findItem('gas', id).then(function (item) {
+      if (!item) return ui.state({ icon: 'fuel', title: '자료를 찾을 수 없어요', desc: '주소가 바뀌었거나 자료에서 빠진 항목이에요.', actions: [{ label: '주변으로', primary: true, onClick: function () { app.switchTab('home'); } }] });
+      ctx.chrome({ title: '주유소 상세' });
+      var raw = item.raw || {}, gm = data.gasMeta() || {};
+      var root = h('div', { class: 'v65-gas-detail' });
+      if (U.validCoords(item.lat, item.lng)) {
+        var mapHost = h('div', { class: 'v6-mini-map map-host-rel', attrs: { 'aria-label': item.name + ' 위치 지도' } });
+        root.appendChild(mapHost);
+        var selfItem = { key: 'self:' + item.id, name: item.name, lat: item.lat, lng: item.lng };
+        var minHandle = ui.mapView(mapHost, {
+          center: [Number(item.lat), Number(item.lng)], zoom: 16, items: [selfItem], selectedKey: selfItem.key,
+          onPick: function () { ctx.navigate('directions', { cat: 'gas', id: item.id }); },
+          onFail: function () { mapHost.replaceChildren(h('div', { class: 'map-fallback' }, icon('pin'), h('span', { text: '지도를 불러오지 못했어요. 아래 길찾기로 지도 앱에서 볼 수 있어요.' }))); }
+        });
+        ctx.map(minHandle);
+      }
+      var card = h('div', { class: 'v41-card v65-gas-card' });
+      card.appendChild(h('div', { class: 'v41-line' }, h('h2', { class: 'v41-name', text: item.name })));
+      var priceBox = h('div', { class: 'v65-gas-detail-prices' });
+      data.GAS_FUELS.forEach(function (fu) {
+        var pv = data.gasPrice(item, fu.key);
+        priceBox.appendChild(h('div', { class: 'v65-dprice' + (pv > 0 ? '' : ' off') },
+          h('span', { class: 'v65-dprice-k', text: fu.label }),
+          h('strong', { class: 'v65-dprice-v', text: pv > 0 ? U.won(pv) : '판매 안 함' })));
+      });
+      card.appendChild(priceBox);
+      card.appendChild(h('p', { class: 'v41-sub', text: [raw.brand, raw.self ? '셀프' : '일반', '1L당 가격 · 기준일 ' + (gm.as_of || '-')].filter(Boolean).join(' · ') }));
+      root.appendChild(card);
+
+      var btns = h('div', { class: 'btn-row' });
+      btns.appendChild(mkBtn('길찾기', 'btn-primary', function () { ctx.navigate('directions', { cat: 'gas', id: item.id }); }, 'pin'));
+      btns.appendChild(mkBtn('주소 복사', 'btn-outline', function () { copyText(item.address, '주소를 복사했어요'); }));
+      root.appendChild(btns);
+      var entry = NK.favEntry(item);
+      var saved = store.isSaved(entry);
+      var favBtn = mkBtn(saved ? '관심 해제' : '관심 저장', 'btn-outline', function () {
+        var on = store.toggleFavorite(entry);
+        store.vibrate(12);
+        favBtn.querySelector('span').textContent = on ? '관심 해제' : '관심 저장';
+        ui.toast(on ? '관심에 저장했어요' : '관심에서 해제했어요');
+        app.refresh();
+      });
+      if (saved) favBtn.classList.add('on');
+      var btns2 = h('div', { class: 'btn-row' });
+      btns2.appendChild(favBtn);
+      btns2.appendChild(mkBtn('공유', 'btn-outline', function () { app.openSheet('share', { cat: 'gas', id: item.id }); }));
+      root.appendChild(btns2);
+
+      var sl = U.companySearchLinks ? U.companySearchLinks({ name: item.name, address: item.address }) : null;
+      if (sl && sl.query) {
+        root.appendChild(h('h3', { class: 'sec-title', text: '네이버·카카오에서 주유소 검색' }));
+        var webRow = h('div', { class: 'btn-row v62-websearch-row' });
+        webRow.appendChild(mkBtn('네이버에서 검색', 'btn-outline', function () { openExternal(sl.naver); }, 'search'));
+        webRow.appendChild(mkBtn('카카오에서 검색', 'btn-outline', function () { openExternal(sl.kakao); }, 'search'));
+        root.appendChild(webRow);
+      }
+
+      root.appendChild(h('h3', { class: 'sec-title', text: '주유소 정보' }));
+      var dl = h('dl', { class: 'kv' });
+      [['상표', raw.brand], ['셀프 여부', raw.self ? '셀프(무인 운영)' : '일반'], ['주소', item.address], ['가격 기준일', gm.as_of || '-']].forEach(function (r) {
+        if (!r[1]) return;
+        dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', { text: String(r[1]) }));
+      });
+      root.appendChild(h('div', { class: 'detail-section' }, dl));
+      root.appendChild(h('p', { class: 'source-line', text: '출처: 한국석유공사 오피넷(opinet.co.kr) · 기준일 ' + (gm.as_of || '-') }));
+      root.appendChild(note(gm.note || '한국석유공사 오피넷에 공개된 일간 판매가격이며, 실제 가격은 주유소 사정에 따라 달라질 수 있어요.'));
+      root.appendChild(h('div', { class: 'rows' }, ui.row({ icon: 'list', title: '원문 보기', sub: '한국석유공사 오피넷 유가내려받기', onClick: function () { ctx.navigate('external', { url: 'https://www.opinet.co.kr/user/opdown/opDownload.do', label: item.name + ' 원문' }); } })));
+      root.appendChild(h('div', { class: 'pad-bottom' }));
+      return root;
+    });
+  }
+  S.detail = function (ctx) {
+    var p = ctx.params || {};
+    if ((p.cat || '') === 'gas') return gasDetailView(ctx);
+    return baseDetail(ctx);
+  };
+
   /* ══════════ 길찾기 — 좌표 우선 링크(카카오 link/map · 네이버 ?c=) / 좌표 없으면 정제 주소 검색 ══════════ */
   S.directions = function (ctx) {
     var p = ctx.params || {};
@@ -1528,7 +1680,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.4', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.5', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1536,11 +1688,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.4';
+    var ver = '6.5';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.4 (앱 ' + v + ')';
+        if (v) ver = '6.5 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');
@@ -1551,7 +1703,7 @@
       ui.row({ icon: 'settings', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } })));
     root.appendChild(ui.sectionHead('앱 정보'));
     var dl = h('dl', { class: 'kv' });
-    [['버전', ver], ['제공', '개인이 운영하는 민간 서비스 (공공기관 비제휴)'], ['자료 출처', '공공데이터포털 공영주차장·공중화장실·공공시설개방·행사·강좌 정보, 행정안전부 착한가격업소·정부24 혜택, 한국에너지공단, 지방자치단체 공고'], ['지도', '© Kakao (카카오맵)'], ['갱신', '자료마다 기준일이 달라 상세 화면에 기준일을 표시합니다']].forEach(function (r) {
+    [['버전', ver], ['제공', '개인이 운영하는 민간 서비스 (공공기관 비제휴)'], ['자료 출처', '공공데이터포털 공영주차장·공중화장실·공공시설개방·행사·강좌·주유소 정보, 행정안전부 착한가격업소·정부24 혜택, 한국에너지공단, 한국석유공사 오피넷 주유소 가격, 지방자치단체 공고'], ['지도', '© Kakao (카카오맵)'], ['갱신', '자료마다 기준일이 달라 상세 화면에 기준일을 표시합니다']].forEach(function (r) {
       dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', { text: r[1] }));
     });
     root.appendChild(dl);
@@ -1560,7 +1712,7 @@
   };
   S.help = function (ctx) {
     var root = h('div');
-    root.appendChild(h('div', { class: 'prose', text: '1. 주변 탭: 위 검색창 하나로 주차장·화장실·착한가격·행사·혜택을 찾고, 지도나 목록으로 가까운 곳을 봐요. 지도를 움직이면 보이는 범위의 곳만 목록에 보여요.\n2. 혜택 탭: 타일에서 행사·강좌·지원금·공공시설·물품 대여·에너지바우처·문화누리·스포츠강좌·아이돌봄·직업훈련·제도 매뉴얼·사업자 지원을 골라 보고, 목록 아래 더보기로 더 볼 수 있어요.\n3. 관심 탭: 저장한 항목과 내 조건, 관심 알림을 한곳에서 관리해요.\n4. 지역·화면 모드·글자 크기·알림은 오른쪽 위 톱니(설정)에서 바꾸고, 지역은 전국으로도 볼 수 있어요.' }));
+    root.appendChild(h('div', { class: 'prose', text: '1. 주변 탭: 위 검색창 하나로 주차장·화장실·착한가격·주유소를 찾고, 지도나 목록으로 가까운 곳을 봐요. 주유소는 유종(휘발유·경유·고급휘발유)을 고르면 가격 낮은순으로 보여 주고, 거리순으로도 바꿀 수 있어요. 지도를 움직이면 보이는 범위의 곳만 목록에 보여요.\n2. 혜택 탭: 타일에서 행사·강좌·지원금·공공시설·물품 대여·에너지바우처·문화누리·스포츠강좌·아이돌봄·직업훈련·제도 매뉴얼·사업자 지원을 골라 보고, 목록 아래 더보기로 더 볼 수 있어요.\n3. 관심 탭: 저장한 항목과 내 조건, 관심 알림을 한곳에서 관리해요.\n4. 지역·화면 모드·글자 크기·알림은 오른쪽 위 톱니(설정)에서 바꾸고, 지역은 전국으로도 볼 수 있어요.' }));
     root.appendChild(h('div', { class: 'rows' }, ui.row({ icon: 'pin', title: '지역 변경', onClick: function () { ctx.navigate('region'); } })));
     return root;
   };

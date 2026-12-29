@@ -4,8 +4,8 @@
   var U = NK.util;
   var cache = new Map();
   var GOV24_FILES = { '서울': 'seoul', '부산': 'busan', '대구': 'daegu', '인천': 'incheon', '대전': 'daejeon', '울산': 'ulsan', '세종': 'sejong', '경기': 'gyeonggi', '강원': 'gangwon', '충북': 'chungbuk', '충남': 'chungnam', '전북': 'jeonbuk', '전남': 'jeonnamgwangju', '광주': 'jeonnamgwangju', '경북': 'gyeongbuk', '경남': 'gyeongnam', '제주': 'jeju' };
-  var LABELS = { parking: '주차장', toilets: '화장실', shops: '착한가격', facilities: '공공시설', rental: '물품 대여', energy: '에너지바우처', spaces: '공간 대관', classes: '강좌·체험', events: '행사', gov24: '지원사업', business: '사업자 지원', training: '직업 훈련' };
-  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json' };
+  var LABELS = { parking: '주차장', toilets: '화장실', shops: '착한가격', facilities: '공공시설', rental: '물품 대여', energy: '에너지바우처', spaces: '공간 대관', classes: '강좌·체험', events: '행사', gov24: '지원사업', business: '사업자 지원', training: '직업 훈련', gas: '주유소' };
+  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json', gas: 'data/gas-stations.json' };
   var PROVINCE_ALIASES = {
     '서울': ['서울', '서울특별시'], '부산': ['부산', '부산광역시'], '대구': ['대구', '대구광역시'], '인천': ['인천', '인천광역시'],
     '광주': ['광주', '광주광역시', '전남광주통합특별시'], '대전': ['대전', '대전광역시'], '울산': ['울산', '울산광역시'], '세종': ['세종', '세종특별자치시'],
@@ -16,6 +16,12 @@
   var data = NK.data = {};
   data.LABELS = LABELS;
   data.catLabel = function (cat) { return LABELS[cat] || cat; };
+  /* v6.5: 주유소 — 유종별 가격(원/L)과 정렬 기준 유종 */
+  data.GAS_FUELS = [{ key: 'gasoline', label: '휘발유' }, { key: 'diesel', label: '경유' }, { key: 'premium', label: '고급휘발유' }];
+  var gasMeta = null;
+  data.gasMeta = function () { return gasMeta || {}; };
+  data.gasPrice = function (item, fuel) { return Number(((item && item.raw) || {})[fuel]) || 0; };
+  var GAS_PROVINCE = { '서울': '서울', '서울특별시': '서울', '부산': '부산', '부산광역시': '부산', '대구': '대구', '대구광역시': '대구', '인천': '인천', '인천광역시': '인천', '광주': '광주', '광주광역시': '광주', '대전': '대전', '대전광역시': '대전', '울산': '울산', '울산광역시': '울산', '세종': '세종', '세종시': '세종', '세종특별자치시': '세종', '경기': '경기', '경기도': '경기', '강원': '강원', '강원도': '강원', '강원특별자치도': '강원', '충북': '충북', '충청북도': '충북', '충남': '충남', '충청남도': '충남', '전북': '전북', '전라북도': '전북', '전북특별자치도': '전북', '전남': '전남', '전라남도': '전남', '전남광주': '전남', '전남광주통합특별시': '전남', '경북': '경북', '경상북도': '경북', '경남': '경남', '경상남도': '경남', '제주': '제주', '제주특별자치도': '제주' };
 
   function fetchJSON(url) {
     return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
@@ -37,6 +43,22 @@
     if (cat === 'centroids') return memo('centroids', function () { return fetchJSON(FILE.centroids).then(function (d) { return d.points || []; }); });
     if (cat === 'gov24') return loadGov24();
     if (cat === 'spaces') return data.load('facilities').then(function (d) { return d; });
+    /* v6.5: 주유소는 '주유소' 필터를 골라야만 내려받는다(지연 로드 · 압축 배열 스키마 → 행 객체로 복원) */
+    if (cat === 'gas') return memo('gas', function () {
+      return fetchJSON(FILE.gas).then(function (raw) {
+        var fields = raw.fields || [], stations = raw.stations || [], rows = [];
+        for (var i = 0; i < stations.length; i++) {
+          var a = stations[i], r = {};
+          for (var j = 0; j < fields.length; j++) r[fields[j]] = a[j];
+          var addr = String(r.addr || '').replace(/\s+/g, ' ').trim();
+          var head = addr.split(' ')[0] || '';
+          r.addr = addr; r.region = GAS_PROVINCE[head] || ''; r.self = Boolean(r.self);
+          rows.push(r);
+        }
+        gasMeta = raw.meta || {};
+        return normalize('gas', rows, raw.meta || {});
+      });
+    });
     return memo(cat, function () {
       return fetchJSON(FILE[cat]).then(function (raw) {
         var rows = raw;
@@ -125,6 +147,8 @@
         item = { cat: cat, id: String(i), name: r.name || '', address: r.address || '', region: '', district: addressDistrict(r.address), badge: '에너지바우처', lat: r.lat, lng: r.lng, raw: r };
       } else if (cat === 'rental') {
         item = { cat: cat, id: String(i), name: r.name || '', address: r.address || '', region: r.region || '', district: addressDistrict(r.address), badge: '물품 대여', lat: r.lat, lng: r.lng, raw: r };
+      } else if (cat === 'gas') {
+        item = { cat: cat, id: String(r.id || i), name: r.name || '', address: r.addr || '', region: r.region || '', district: addressDistrict(r.addr || ''), badge: r.brand || '주유소', lat: r.lat, lng: r.lng, raw: r };
       } else if (cat === 'training') {
         item = { cat: cat, id: U.hashStr([r.title, r.institution, r.start].join('|')), name: r.title || '', address: r.place || '', region: r.region || '', district: r.district || '', badge: r.status || '직업 훈련', raw: r };
       } else if (cat === 'business') {
@@ -314,6 +338,13 @@
     if (item.cat === 'facilities') return (r.category || '공공시설') + ' · ' + facilityFee(r);
     if (item.cat === 'rental') return [r.category, r.fee].filter(Boolean).join(' · ');
     if (item.cat === 'energy') return String(r.category || '에너지바우처 가맹점').split(',').slice(0, 3).join(' · ');
+    if (item.cat === 'gas') {
+      var gp = [];
+      if (Number(r.gasoline) > 0) gp.push('휘발유 ' + U.won(r.gasoline));
+      if (Number(r.diesel) > 0) gp.push('경유 ' + U.won(r.diesel));
+      if (Number(r.premium) > 0) gp.push('고급휘발유 ' + U.won(r.premium));
+      return (gp.join(' · ') || '가격 정보 없음') + ' · ' + (r.self ? '셀프' : '일반');
+    }
     if (item.cat === 'classes') { var f = Number(r.fee); return (f === 0 ? '무료' : (isFinite(f) ? U.won(f) : '수강료 확인')) + ' · ' + (r.institution || '기관 확인'); }
     if (item.cat === 'events') return [U.dotDate(r.start) + (r.end && r.end !== r.start ? ' ~ ' + U.dotDate(r.end) : ''), r.venue].filter(Boolean).join(' · ');
     if (item.cat === 'gov24') return [gov24Deadline(r), r.org].filter(Boolean).join(' · ');
@@ -378,6 +409,18 @@
       footnote = '에너지바우처 가맹점 공개자료 기준입니다. 사용 가능한 카드와 매장은 방문 전 확인하세요.';
       source = '한국에너지공단'; url = 'https://www.energyv.or.kr/';
       sections.push({ title: '가맹점 정보', rows: rows });
+    } else if (item.cat === 'gas') {
+      var gm = gasMeta || {};
+      var pr = [];
+      if (Number(r.premium) > 0) pr.push(['고급휘발유', U.won(r.premium)]);
+      if (Number(r.gasoline) > 0) pr.push(['휘발유', U.won(r.gasoline)]);
+      if (Number(r.diesel) > 0) pr.push(['경유', U.won(r.diesel)]);
+      if (!pr.length) pr.push(['가격', '정보 없음']);
+      pr.push(['가격 기준일', gm.as_of || '-']);
+      sections.push({ title: '유종별 판매가격 (1L당)', rows: pr, text: '한국석유공사 오피넷에 공개된 일간 판매가격이에요. 실제 가격은 주유소 사정에 따라 달라질 수 있어요.' });
+      sections.push({ title: '주유소 정보', rows: [['상표', r.brand], ['셀프 여부', r.self ? '셀프(무인 운영)' : '일반'], ['주소', r.addr], ['동네', r.district || addressDistrict(r.addr)]] });
+      footnote = '가격은 기준일 시점의 오피넷 공개자료이며, 방문 전 실제 판매가격과 운영 여부를 주유소에 확인하세요.';
+      source = '한국석유공사 오피넷(opinet.co.kr)'; updated = gm.as_of || ''; url = 'https://www.opinet.co.kr/user/opdown/opDownload.do';
     } else if (item.cat === 'classes') {
       rows = [['기관', r.institution], ['주소', r.address], ['수강 기간', [U.dotDate(r.start), U.dotDate(r.end)].filter(Boolean).join(' ~ ')], ['접수 기간', [U.dotDate(r.opens), U.dotDate(r.closes)].filter(Boolean).join(' ~ ') || '기관 공고 확인'], ['대상', r.audience], ['수강료', Number(r.fee) === 0 ? '무료' : (isFinite(Number(r.fee)) ? U.won(r.fee) : String(r.fee || '확인 필요'))], ['정원', r.capacity ? r.capacity + '명' : ''], ['선정 방법', r.selection], ['접수 방법', r.method], ['문의', r.phone]];
       if (r.description) sections.push({ title: '강좌 소개', text: r.description });
@@ -530,7 +573,7 @@
 
   /* ── 라우트→상세 화면 이름 ── */
   data.detailRouteFor = function (cat) {
-    return { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail', classes: 'lesson', events: 'event', gov24: 'benefit', business: 'bizdetail', training: 'bizdetail' }[cat] || 'detail';
+    return { parking: 'parkdetail', toilets: 'toiletdetail', shops: 'shopdetail', facilities: 'detail', rental: 'rentdetail', energy: 'energydetail', gas: 'detail', classes: 'lesson', events: 'event', gov24: 'benefit', business: 'bizdetail', training: 'bizdetail' }[cat] || 'detail';
   };
 
   /* ══ V4.1 추가: 주요 제도 매뉴얼 · 이용처 디렉터리 · 착한가격 결제수단 · 공공시설 예약 ══ */

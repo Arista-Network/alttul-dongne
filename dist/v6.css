@@ -235,3 +235,30 @@ html[data-font="huge"] .v63-card-grid { grid-template-columns: 1fr; }
 .seg.track button[aria-selected="true"] { background: linear-gradient(180deg, #0a8547 0%, #056338 100%); color: #fff; box-shadow: 0 2px 6px rgba(0, 119, 59, .28); font-weight: 850; }
 html[data-night="1"] .seg.track button[aria-selected="true"] { background: linear-gradient(180deg, #0c8f4e 0%, #066a3b 100%); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .42); }
 html[data-night="1"] .seg.track { background: #1b212d; }
+
+/* ══════════ v6.5 ══════════ */
+/* ── 주유소: 유종(휘발유·경유·고급휘발유) · 정렬(가격 낮은순·거리순) 세그먼트 ── */
+.v65-gas-bar, .v65-gas-sort { margin: 0; min-width: 0; }
+.v65-gas-bar .seg, .v65-gas-sort .seg { margin: 0; }
+.v65-gas-bar .seg button { min-height: 46px; font-size: .9rem; }
+.v65-gas-sort .seg button { min-height: 42px; font-size: .86rem; }
+html[data-font="large"] .v65-gas-bar .seg button, html[data-font="large"] .v65-gas-sort .seg button { font-size: .86rem; }
+html[data-font="huge"] .v65-gas-bar .seg button, html[data-font="huge"] .v65-gas-sort .seg button { font-size: .82rem; padding: 4px 2px; }
+/* ── 주유소 목록 행: 상호 · 유종별 가격(선택 유종 강조) · 상표/셀프/거리 · 주소 ── */
+.v65-gas-row { align-items: flex-start; }
+.v65-gas-row .row-ic { margin-top: 2px; }
+.v65-gas-row .chev { margin-top: 10px; }
+.v65-gas-row .row-main { gap: 3px; }
+.v65-gas-price { display: flex; flex-wrap: wrap; gap: 2px 9px; }
+.v65-price { font-size: .88rem; font-weight: 650; color: var(--sub); white-space: nowrap; }
+.v65-price.on { color: var(--accent); font-weight: 850; }
+.v65-gas-row .v65-gas-addr { font-weight: 550; }
+/* ── 주유소 상세: 유종별 가격 카드 ── */
+.v65-gas-card { display: grid; gap: 8px; }
+.v65-gas-detail-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.v65-dprice { display: grid; gap: 3px; justify-items: center; padding: 10px 4px; border-radius: 13px; background: var(--soft-2); text-align: center; min-width: 0; }
+.v65-dprice-k { font-size: .8rem; font-weight: 700; color: var(--sub); }
+.v65-dprice-v { font-size: 1rem; font-weight: 850; color: var(--ink); letter-spacing: -.02em; white-space: nowrap; }
+.v65-dprice.off .v65-dprice-v { font-size: .82rem; font-weight: 650; color: var(--sub); white-space: normal; }
+html[data-font="huge"] .v65-gas-detail-prices { grid-template-columns: 1fr; }
+html[data-font="large"] .v65-dprice-v, html[data-font="huge"] .v65-dprice-v { font-size: .9rem; }
