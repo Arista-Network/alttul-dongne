@@ -446,23 +446,115 @@
 
   /* ══════════ 탭 2: 혜택 ══════════ */
   var BENEFIT_CHIPS = [
-    { key: 'deadlines', label: '마감 임박', icon: 'time', tint: 't-red' },
-    { key: 'events', label: '행사', icon: 'calendar', tint: 't-purple' },
-    { key: 'classes', label: '강좌', icon: 'pen', tint: 't-blue' },
-    { key: 'gov24', label: '지원금', icon: 'heart', tint: 't-green' },
-    { key: 'facilities', label: '공공시설', icon: 'home', tint: 't-teal' },
-    { key: 'rental', label: '물품 대여', icon: 'layers', tint: 't-indigo' },
-    { key: 'energy', label: '에너지바우처', icon: 'stack', tint: 't-amber' },
-    { key: 'culture', label: '문화누리', icon: 'star', tint: 't-pink' },
-    { key: 'sports', label: '스포츠강좌', icon: 'check2', tint: 't-sky' },
-    { key: 'childcare', label: '아이돌봄', icon: 'homeheart', tint: 't-orange' },
-    { key: 'training', label: '직업훈련', icon: 'type', tint: 't-violet' },
-    { key: 'manual', label: '제도 매뉴얼', icon: 'list', tint: 't-slate' },
-    { key: 'business', label: '사업자 지원', icon: 'tag', tint: 't-lime' }
+    { key: 'deadlines', label: '마감 임박', icon: 'time', tint: 't-red', desc: '오늘·곧 끝나는 혜택' },
+    { key: 'events', label: '행사', icon: 'calendar', tint: 't-purple', desc: '동네 축제·공연·전시' },
+    { key: 'classes', label: '강좌', icon: 'pen', tint: 't-blue', desc: '평생학습·동네 강좌' },
+    { key: 'gov24', label: '지원금', icon: 'heart', tint: 't-green', desc: '정부24 복지·현금' },
+    { key: 'facilities', label: '공공시설', icon: 'home', tint: 't-teal', desc: '체육관·회의실 예약' },
+    { key: 'rental', label: '물품 대여', icon: 'layers', tint: 't-indigo', desc: '공구·생활용품 대여' },
+    { key: 'energy', label: '에너지바우처', icon: 'stack', tint: 't-amber', desc: '냉난방 요금 지원' },
+    { key: 'culture', label: '문화누리', icon: 'star', tint: 't-pink', desc: '공연·도서·여행' },
+    { key: 'sports', label: '스포츠강좌', icon: 'check2', tint: 't-sky', desc: '취약 청소년 수강료' },
+    { key: 'childcare', label: '아이돌봄', icon: 'homeheart', tint: 't-orange', desc: '방문 돌봄 서비스' },
+    { key: 'training', label: '직업훈련', icon: 'type', tint: 't-violet', desc: '내일배움카드 훈련' },
+    { key: 'manual', label: '제도 매뉴얼', icon: 'list', tint: 't-slate', desc: '주요 제도 5개 요약' },
+    { key: 'business', label: '사업자 지원', icon: 'tag', tint: 't-lime', desc: '중소기업 지원 공고' }
   ];
   /* v6.2: 소문(SOMUN) 스타일 네모 타일 그리드 — 마감 임박은 상단 강조 배너, 나머지 12개는 4열×3행 */
+  /* v6.3: 12개 중분류를 2열×6행 가로 카드(아이콘 그대로 + 제목 + 1줄 설명)로 바꾸고, 안쪽 화면에 요약·포털 길잡이 추가 */
   var BENEFIT_TILE_ORDER = ['events', 'classes', 'gov24', 'facilities', 'rental', 'energy', 'culture', 'sports', 'childcare', 'training', 'manual', 'business'];
   function benefitChip(key) { return BENEFIT_CHIPS.filter(function (c) { return c.key === key; })[0]; }
+
+  /* ── v6.3: 혜택 카테고리 한눈에 요약(대상·혜택·사용법) ── */
+  var V63_NOTE = '금액·기준은 연도와 지자체에 따라 달라질 수 있어요. 신청 전 공식 안내를 확인하세요.';
+  var V63_SUMMARY = {
+    events: { title: '동네 행사는 뭘 볼 수 있나요?', who: '누구나 (행사별 대상·예약 여부 확인)', what: '지자체·시설의 축제·공연·전시·체험 행사 (무료·유료)', how: '목록에서 행사를 골라 일정·장소·비용을 확인하고, 상세의 공식 안내에서 예약·입장 방법을 확인하세요.' },
+    classes: { title: '동네 강좌는 어디서 듣나요?', who: '기관·강좌별로 달라요 (성인·청소년·어르신·유아 등)', what: '주민자치회·평생학습관·구청 등이 여는 문화·교양·체육 강좌 (무료·유료)', how: '목록에서 접수 중·접수 예정 강좌를 골라 기관·수강료를 확인하고, 상세의 공식 안내에서 접수하세요.' },
+    gov24: { title: '정부24 지원금은 뭔가요?', who: '소득·연령·상황 기준이 맞는 개인·가구 (사업마다 달라요)', what: '현금·현물·바우처·서비스 등 정부·지자체 지원 (사업별 상이)', how: '‘내 조건’을 먼저 고르면 받을 수 있는 혜택을 추려 드려요. 상세에서 지원 대상·신청 기간을 확인하고 정부24·주민센터에서 신청하세요.', note: V63_NOTE },
+    facilities: { title: '공공시설은 어떻게 쓰나요?', who: '누구나 (시설별 이용 자격·시간 확인)', what: '체육관·회의실·강의실·강당 등 공공시설 개방 (무료·유료)', how: '상세에서 운영 시간·이용료·예약 방법을 확인하고 운영 기관에 문의·예약하세요.' },
+    rental: { title: '물품 대여는 뭔가요?', who: '지역 주민 (기관별 대여 기준 확인)', what: '생활공구·캠핑용품·휠체어 등 공공 물품 대여 (무료·유료)', how: '목록에서 물품을 고르고 상세의 운영 기관에 전화로 예약·수령 방법을 확인하세요. 다른 지역 물품은 공유누리에서 검색할 수 있어요.' },
+    energy: { title: '에너지바우처는 뭔가요?', who: '생계·의료·주거·교육급여 수급자 중 노인·영유아·장애인·임산부·한부모·다자녀 등 세대원 기준을 충족한 가구', what: '2026년 1인 세대 295,200원 ~ 4인 이상 세대 701,300원 (세대원 수별 상이) · 냉·난방 요금(전기·도시가스·등유·LPG·연탄)', how: '2026.6.15~12.31 읍·면·동 행정복지센터 또는 복지로에서 신청 → 국민행복카드(실물) 또는 요금차감(가상)으로 사용', note: V63_NOTE },
+    culture: { title: '문화누리카드는 뭔가요?', who: '6세 이상 기초생활수급자·차상위계층 (2020.12.31 이전 출생)', what: '2026년 1인 연 15만원 (+ 청소년 13~18세·준고령 60~64세 1만원 추가) · 공연·영화·도서·국내여행·체육활동', how: '2.2~11.30 주민센터 방문 또는 문화누리 누리집·앱에서 발급·충전 → 12.31까지 카드로 결제', note: V63_NOTE },
+    sports: { title: '스포츠강좌이용권은 뭔가요?', who: '만 5~18세 유·청소년 중 기초생활수급자·차상위계층·법정 한부모 가족', what: '1인당 월 최대 10.5만원, 연 12개월 스포츠강좌 수강료 지원 (기준별 상이)', how: '스포츠강좌이용권 홈페이지 또는 시·군·구청·주민센터에서 신청 → 선정 후 등록된 체육시설 강좌를 카드로 결제', note: V63_NOTE },
+    childcare: { title: '아이돌봄 서비스는 뭔가요?', who: '생후 3개월~만 12세 아동 · 맞벌이·한부모·다자녀 등 양육 공백 가정', what: '아이돌보미가 집으로 방문 (시간제 기본형 시간당 12,790원) · 소득기준(중위 75~250%)에 따라 정부지원 10~85%', how: '읍·면·동 주민센터·복지로·아이돌봄 홈페이지에서 신청 → 소득유형 결정 후 지역 제공기관에서 연계', note: V63_NOTE },
+    training: { title: '직업훈련은 뭔가요?', who: '구직자·재직자 등 (소득·재직·학업 상태에 따른 제외 요건 확인)', what: '국민내일배움카드로 훈련비의 일부 또는 전액 지원 (5년간 300~500만원 한도, 과정별 자비부담금 상이)', how: '고용24에서 카드 발급 신청 → 훈련 과정 검색·수강, 과정별 자비부담금 확인', note: V63_NOTE },
+    manual: { title: '제도 매뉴얼은 뭔가요?', who: '국민내일배움카드·문화누리카드·스포츠강좌이용권·아이돌봄서비스·에너지바우처 5개 제도', what: '제도마다 대상·혜택·신청 방법을 짧게 정리했어요', how: '제도를 골라 상세 안내를 보고, 공식 안내 링크에서 연도별 자격·기간·금액을 확인하세요' },
+    business: { title: '사업자 지원은 뭔가요?', who: '중소기업·소상공인·기관 (공고별 자격 요건 확인)', what: '경영·기술·창업·수출·인력·내수·금융 분야 보조금·융자 공고', how: '공고 상세에서 신청 기간·자격·내용을 확인하고 원문 공고에서 신청하세요' }
+  };
+  /* ── v6.3: 공식 포털이 지역 직링크를 지원하지 않는 4개 분류의 포털 링크(지원 프로그램 use.links와 같은 주소) ── */
+  var V63_PORTAL = {
+    culture: { url: 'https://www.mnuri.kr/useOfCard/offlineMerchants.do', label: '문화누리카드 오프라인 가맹점 검색' },
+    sports: { url: 'https://svoucher.kspo.or.kr/course/memberFacilityList.do?menuNo=8&topMenuNo=1', label: '지역별 체육시설·강좌 검색' },
+    childcare: { url: 'https://www.idolbom.go.kr/front/board/center', label: '아이돌봄서비스 지역별 센터 조회' },
+    energy: { url: 'https://www.energyv.or.kr/use/prvd_agen_list.do', label: '국민행복카드 실물카드 가맹점 검색' }
+  };
+  var V63_PORTAL_KEYS = ['culture', 'sports', 'childcare', 'energy'];
+  function v63GuideText() {
+    var region = store.region, dist = store.district;
+    if (store.isNationwide || (!region && !dist)) return '이동 후 원하는 시/도·시군구를 선택해 조회해 주세요.';
+    if (dist) return '공식 포털은 지역 직링크를 지원하지 않아요. 이동 후 [' + region + ' → ' + dist + ']를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!';
+    return '공식 포털은 지역 직링크를 지원하지 않아요. 이동 후 [' + region + ']에서 시군구를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!';
+  }
+  function v63GuideBox() {
+    var region = store.region, dist = store.district;
+    var box = h('div', { class: 'v63-guide', role: 'note' });
+    if (store.isNationwide || (!region && !dist)) {
+      box.appendChild(h('p', { text: '이동 후 원하는 시/도·시군구를 선택해 조회해 주세요.' }));
+    } else {
+      box.appendChild(h('strong', { text: '공식 포털은 지역 직링크를 지원하지 않아요.' }));
+      var p = h('p');
+      p.appendChild(document.createTextNode('이동 후 '));
+      p.appendChild(h('b', { text: dist ? (region + ' → ' + dist) : region }));
+      p.appendChild(document.createTextNode(dist ? '를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!' : '에서 시군구를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!'));
+      box.appendChild(p);
+    }
+    return box;
+  }
+  function v63PortalBlock(ctx, link) {
+    var box = h('div', { class: 'v63-portal' });
+    box.appendChild(v63GuideBox());
+    var b = h('button', { type: 'button', class: 'btn-primary v63-portal-btn' }, h('span', { text: '공식 신청·조회 포털 ↗' }));
+    b.addEventListener('click', function () { ctx.navigate('external', { url: link.url, label: link.label || '공식 신청·조회 포털' }); });
+    box.appendChild(b);
+    if (link.label) box.appendChild(h('p', { class: 'v63-portal-link', text: link.label }));
+    return box;
+  }
+  function v63CopyBtn(label, text) {
+    var b = h('button', { type: 'button', class: 'btn-outline v63-copy-btn' }, icon('copy2'), h('span', { text: label }));
+    b.addEventListener('click', function () { copyText(text, '복사했어요'); });
+    return b;
+  }
+  function v63CopyCard(rowEl, name, address) {
+    var card = h('div', { class: 'v63-item-card' });
+    card.appendChild(rowEl);
+    var acts = h('div', { class: 'v63-copy-row' });
+    acts.appendChild(v63CopyBtn('시설명 복사', name || ''));
+    if (address) acts.appendChild(v63CopyBtn('주소 복사', address));
+    card.appendChild(acts);
+    return card;
+  }
+  function v63Summary(sub) {
+    var s = V63_SUMMARY[sub];
+    if (!s) return null;
+    var box = h('div', { class: 'v63-summary', role: 'note', attrs: { 'aria-label': s.title } });
+    box.appendChild(h('p', { class: 'v63-summary-title', text: s.title }));
+    var ul = h('ul', { class: 'v63-summary-list' });
+    [['대상', s.who], ['혜택', s.what], ['사용법', s.how]].forEach(function (r) {
+      ul.appendChild(h('li', {}, h('span', { class: 'v63-summary-label', text: r[0] }), h('span', { class: 'v63-summary-text', text: r[1] })));
+    });
+    box.appendChild(ul);
+    if (s.note) box.appendChild(h('p', { class: 'v63-summary-note', text: s.note }));
+    return box;
+  }
+  NK.v63 = {
+    keys: V63_PORTAL_KEYS,
+    portal: function (sub) { return V63_PORTAL[sub] || null; },
+    guideText: v63GuideText,
+    portalBlock: v63PortalBlock,
+    copyBtn: v63CopyBtn,
+    copyCard: v63CopyCard,
+    summary: v63Summary
+  };
   var benefitChipScroll = { x: 0 };
   var DIR_OF = { culture: { k: 'culture', detail: 'cultureDetail' }, sports: { k: 'sports', detail: 'sportsDetail' }, childcare: { k: 'childcare', detail: 'place' } };
 
@@ -613,14 +705,16 @@
       icon('arrow', 'chev'));
     banner.addEventListener('click', function () { ctx.navigate('benefits', { sub: 'deadlines' }); });
     root.appendChild(banner);
-    /* 12개 중분류 타일 4열×3행 */
-    var grid = h('div', { class: 'v62-tile-grid', role: 'group', 'aria-label': '혜택 분류' });
+    /* 12개 중분류 → v6.3 2열×6행 가로 카드(기존 SVG 아이콘·컬러 틴트 그대로 + 제목 + 1줄 설명) */
+    var grid = h('div', { class: 'v63-card-grid', role: 'group', 'aria-label': '혜택 분류' });
     BENEFIT_TILE_ORDER.forEach(function (key) {
       var c = benefitChip(key);
       if (!c) return;
-      var b = h('button', { type: 'button', class: 'v62-tile ' + c.tint },
+      var b = h('button', { type: 'button', class: 'v62-tile v63-card ' + c.tint },
         h('span', { class: 'v62-tile-ic' }, icon(c.icon)),
-        h('span', { class: 'v62-tile-label', text: c.label }));
+        h('span', { class: 'v63-tile-body' },
+          h('span', { class: 'v62-tile-label v63-tile-label', text: c.label }),
+          h('span', { class: 'v63-tile-desc', text: c.desc || '' })));
       b.addEventListener('click', function () { ctx.navigate('benefits', { sub: c.key }); });
       grid.appendChild(b);
     });
@@ -648,6 +742,10 @@
     });
     chips.addEventListener('scroll', function () { benefitChipScroll.x = chips.scrollLeft; }, { passive: true });
     root.appendChild(chips);
+
+    /* v6.3: 카테고리 안쪽 맨 위 — 대상·혜택·사용법 3줄 요약 */
+    var sumBox = v63Summary(sub);
+    if (sumBox) root.appendChild(sumBox);
 
     var condBar = h('div');
     var tools = h('div', { class: 'v6-benefit-tools' });
@@ -766,7 +864,19 @@
       }
       var limit = sub === 'culture' ? 60 : 80;
       var unit = (sub === 'culture' || sub === 'sports' || sub === 'childcare' || sub === 'facilities' || sub === 'rental' || sub === 'energy') ? '곳' : (sub === 'manual' ? '개' : '건');
-      pagerList(list, listItems, function (it) { var o = dataRes.row(it); return o ? benefitRow(ctx, o) : null; }, { initial: 10, step: 20, limit: limit, unit: unit, moreNote: '상위 ' + limit + unit + '만 보여 드려요.' });
+      var needsPortal = V63_PORTAL_KEYS.indexOf(sub) > -1;
+      pagerList(list, listItems, function (it) {
+        var o = dataRes.row(it);
+        if (!o) return null;
+        var rowEl = benefitRow(ctx, o);
+        if (!needsPortal || !NK.v63) return rowEl;
+        /* v6.3: 포털이 지역 직링크를 지원하지 않는 곳 — 목록 카드마다 시설명·주소 복사 버튼 */
+        return NK.v63.copyCard(rowEl, it.name || o.title || '', it.address || it.district || '');
+      }, { initial: 10, step: 20, limit: limit, unit: unit, moreNote: '상위 ' + limit + unit + '만 보여 드려요.' });
+      if (needsPortal) {
+        var portalLink = NK.v63 && NK.v63.portal(sub);
+        if (portalLink) tail.appendChild(NK.v63.portalBlock(ctx, portalLink));
+      }
       return root;
     }).catch(function () {
       if (ctx.isCurrent()) list.replaceChildren(pageState('warning', '불러오지 못했어요', '연결을 확인하고 다시 시도해 주세요.', [{ label: '다시 시도', primary: true, onClick: function () { app.refresh(); } }]));
@@ -1400,7 +1510,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.2', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.3', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1408,11 +1518,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.2';
+    var ver = '6.3';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.2 (앱 ' + v + ')';
+        if (v) ver = '6.3 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');

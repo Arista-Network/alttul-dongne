@@ -508,9 +508,14 @@
       if (placeLike && phone) gridBtns.push(mkOutline('전화', false, function () { ctx.navigate('phone', { tel: phone, name: item.name }); }));
       gridBtns.push(mkOutline(saved ? '관심 해제' : '관심 저장', false, function () { toggleFav(ctx, item, item.cat, item.id); }));
       gridBtns.push(mkOutline('공유', false, function () { app.openSheet('share', { cat: item.cat, id: item.id }); }));
-      if (placeLike) gridBtns.push(mkOutline('주소 복사', false, function () { copyText(item.address || item.name, '주소를 복사했어요'); }));
+      /* v6.3: 에너지바우처 사용처는 공식 포털에 지역 직링크가 없어 시설명·주소를 복사해 조회 */
+      if (item.cat === 'energy') gridBtns.push(mkOutline('시설명 복사', false, function () { copyText(item.name, '복사했어요'); }));
+      if (placeLike) gridBtns.push(mkOutline('주소 복사', false, function () { copyText(item.address || item.name, item.cat === 'energy' ? '복사했어요' : '주소를 복사했어요'); }));
       else if (phone) gridBtns.push(mkOutline('문의 전화', false, function () { ctx.navigate('phone', { tel: phone, name: item.name }); }));
       root.appendChild(h('div', { class: 'btn-grid' }, gridBtns));
+      if (item.cat === 'energy' && NK.v63 && NK.v63.portal('energy')) {
+        root.appendChild(NK.v63.portalBlock(ctx, NK.v63.portal('energy')));
+      }
 
       /* 상세 섹션 */
       info.rows.forEach(function (sec) {

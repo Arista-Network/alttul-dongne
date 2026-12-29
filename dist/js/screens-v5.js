@@ -896,7 +896,10 @@
         var it = row.item;
         var toks = String(it.raw.category || '').split(',').map(function (s) { return s.trim(); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
         var sub = [it.address, toks.join(' · ')].filter(Boolean).join('　');
-        return ui.row({ icon: 'pin', title: it.name, sub: sub, onClick: function () { ctx.navigate('energydetail', { cat: 'energy', id: it.id }); } });
+        var base = ui.row({ icon: 'pin', title: it.name, sub: sub, onClick: function () { ctx.navigate('energydetail', { cat: 'energy', id: it.id }); } });
+        /* v6.3: 에너지바우처 공식 사용처 포털은 지역 직링크가 없어 시설명·주소 복사 버튼을 붙인다 */
+        if (NK.v63) return NK.v63.copyCard(base, it.name, it.address || '');
+        return base;
       }
       if (!items.length) {
         list.appendChild(hero('pin', '표시할 가맹점이 없어요', store.regionLabel() + '에 수록된 ' + (issuer || '에너지바우처') + ' 가맹점 표본이 없어요. 공식 사용처에서 확인해 보세요.'));
@@ -934,8 +937,9 @@
       }
       if (issuer && sort === 'distance' && !store.place) { /* 거리순은 위치 허용 시에만 */ }
       foot.appendChild(h('p', { class: 'note', text: '표본 수록 · 전체 ' + (meta.total ? Number(meta.total).toLocaleString('ko-KR') + '곳 중 표본 ' + res.items.length + '곳' : '일부') + ' · 기준일 ' + (meta.checkedDate || '확인 필요') }));
-      var all = mkBtn('전체 사용처 확인 ↗', 'btn-outline official-btn', function () { ctx.navigate('external', { url: 'https://www.energyv.or.kr/use/prvd_agen_list.do', label: '에너지바우처 전체 사용처' }); });
-      foot.appendChild(all);
+      var energyPortal = NK.v63 && NK.v63.portal('energy');
+      if (energyPortal) foot.appendChild(NK.v63.portalBlock(ctx, energyPortal));
+      else foot.appendChild(mkBtn('공식 신청·조회 포털 ↗', 'btn-outline official-btn', function () { ctx.navigate('external', { url: 'https://www.energyv.or.kr/use/prvd_agen_list.do', label: '에너지바우처 전체 사용처' }); }));
       return root;
     }).catch(function () {
       if (ctx.isCurrent()) list.replaceChildren(ui.state({ icon: 'warning', title: '불러오지 못했어요', desc: '연결을 확인하고 다시 시도해 주세요.', actions: [{ label: '다시 시도', primary: true, onClick: function () { app.refresh(); } }] }));
@@ -1462,8 +1466,10 @@
     card.appendChild(h('p', { class: 'v41-sub', text: addr || '주소 정보 없음' }));
     var phone = U.cleanPhone(it.phone || '');
     var btns = h('div', { class: 'btn-row' });
+    /* v6.3: 공식 포털이 지역 직링크를 지원하지 않아 시설명·주소를 복사해 붙여 넣을 수 있게 */
+    btns.appendChild(mkBtn('시설명 복사', 'btn-outline', function () { copyText(it.name, '복사했어요'); }));
+    if (addr && addr !== '주소 정보 없음') btns.appendChild(mkBtn('주소 복사', 'btn-outline', function () { copyText(addr, '복사했어요'); }));
     if (phone) btns.appendChild(mkBtn('전화', 'btn-outline', function () { ctx.navigate('phone', { tel: phone, name: it.name }); }));
-    if (addr && addr !== '주소 정보 없음') btns.appendChild(mkBtn('주소 복사', 'btn-outline', function () { copyText(addr, '주소를 복사했어요'); }));
     var db = mkBtn('상세 보기', phone || addr ? 'btn-outline' : 'btn-primary', function () { ctx.navigate(DIR[k].detail, { k: k, id: it.id }); });
     btns.appendChild(db);
     if (btns.childNodes.length) card.appendChild(btns);
@@ -1500,10 +1506,12 @@
       var items = r.items;
       var ms = data.mapState(items);
       function paintFoot() {
-        if (!link) return;
+        var pl = link || (NK.v63 && NK.v63.portal(k));
+        if (!pl) return;
         foot.replaceChildren();
         foot.appendChild(h('div', { class: 'pad-bottom' }));
-        foot.appendChild(mkBtn('공식 이용처 확인 ↗', 'btn-outline official-btn', function () { ctx.navigate('external', { url: link.url, label: link.label }); }));
+        if (NK.v63) foot.appendChild(NK.v63.portalBlock(ctx, pl));
+        else foot.appendChild(mkBtn('공식 신청·조회 포털 ↗', 'btn-outline official-btn', function () { ctx.navigate('external', { url: pl.url, label: pl.label }); }));
       }
       if (!items.length) {
         list.appendChild(hero('search', '일치하는 곳이 없어요', '지역이나 검색어를 바꿔 보세요.'));
@@ -1596,12 +1604,15 @@
         it.phone ? h('p', { class: 'v41-text', text: '전화 ' + it.phone }) : null));
       var phone = U.cleanPhone(it.phone || '');
       var rows = h('div', { class: 'rows' });
-      if (addr) rows.appendChild(ui.row({ icon: 'copy2', title: '주소 복사', sub: addr, onClick: function () { copyText(addr, '주소를 복사했어요'); } }));
+      /* v6.3: 시설명·주소를 복사해 공식 포털에 붙여 넣어 조회할 수 있게 */
+      rows.appendChild(ui.row({ icon: 'copy2', title: '시설명 복사', sub: it.name, onClick: function () { copyText(it.name, '복사했어요'); } }));
+      if (addr) rows.appendChild(ui.row({ icon: 'copy2', title: '주소 복사', sub: addr, onClick: function () { copyText(addr, '복사했어요'); } }));
       if (addr) rows.appendChild(ui.row({ icon: 'pin', title: '주소 검색', sub: '외부 지도에서 주소로 찾기', onClick: function () { ctx.navigate('addressSearch', { name: it.name, address: addr }); } }));
       if (phone) rows.appendChild(ui.row({ icon: 'phone', title: '전화 문의', sub: it.phone, onClick: function () { ctx.navigate('phone', { tel: phone, name: it.name }); } }));
-      if (link) rows.appendChild(ui.row({ icon: 'list', title: '공식 안내', sub: link.label, onClick: function () { ctx.navigate('external', { url: link.url, label: link.label }); } }));
       root.appendChild(rows);
       addCompanySearch(root, it.name, addr);
+      var plDetail = link || (NK.v63 && NK.v63.portal(k));
+      if (plDetail && NK.v63) root.appendChild(NK.v63.portalBlock(ctx, plDetail));
       if (!phone) root.appendChild(note('전화번호가 제공되지 않아 공식 안내에서 확인해 주세요.'));
       var btns = h('div', { class: 'btn-row' });
       btns.appendChild(mkBtn('목록으로', 'btn-outline', function () { ctx.navigate(def.list, {}); }));
