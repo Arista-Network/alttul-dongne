@@ -48,10 +48,121 @@
   var lastBackAt = 0;
   var suppressGuardPop = false;
 
-  function rootEntry(tab) { return { route: ROOT_OF[tab], params: {}, sheet: null, scrollY: 0 }; }
+  /* ── v6.6: 뒤로가기 상태 유지 ──
+     화면 칸(entry)마다 params · scrollY · ui(화면별 임시 상태: 펼침 수·지도 중심/줌·검색어 초안·선택 핀·칩 스크롤)를
+     히스토리 state 에 싣고, 스크롤·UI 가 바뀔 때마다 메모리(liveByPid)에도 최신값을 남긴다.
+     · 뒤로가기 전에 현재 칸의 history.state 를 replaceState 로 갱신(스크롤·UI)
+     · popstate 로 돌아온 칸은 메모리 캐시 → history.state 순으로 스크롤·UI 복원
+     · 새로고침·웹뷰 재생성 때는 sessionStorage 백업으로 탭별 스택·상태 복원 */
+  var pidSeq = 0;
+  function newPid() { return 'p' + Date.now().toString(36) + 'x' + (++pidSeq).toString(36); }
+  var liveByPid = {};
+  var BACKUP_KEY = 'dongnekok:history.v1';
+  var backupTimer = null;
+  var uiSyncTimer = null;
+  var SCROLL_RESTORE_MS = 2600;
+  var pendingRestore = null;
+  var restoreLoop = false;
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+
+  function rootEntry(tab) { return { route: ROOT_OF[tab], params: {}, sheet: null, scrollY: 0, ui: {}, pid: newPid() }; }
   function stack() { return state.stacks[state.tab]; }
   function current() { var st = stack(); return st[st.length - 1]; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function liveSave(e) {
+    if (!e || !e.pid) return;
+    liveByPid[e.pid] = { scrollY: e.scrollY || 0, ui: clone(e.ui || {}) };
+    var keys = Object.keys(liveByPid);
+    if (keys.length > 120) { for (var i = 0; i < 40; i++) delete liveByPid[keys[i]]; }
+  }
+  function liveGet(pid) { return pid && liveByPid[pid] ? liveByPid[pid] : null; }
+  function backupSave() {
+    if (backupTimer) return;
+    backupTimer = setTimeout(function () {
+      backupTimer = null;
+      try {
+        var st = state.stacks, out = {};
+        ['home', 'benefits', 'fav'].forEach(function (k) {
+          out[k] = (st[k] || []).map(function (e) {
+            return { route: e.route, params: e.params || {}, scrollY: e.scrollY || 0, ui: e.ui || {}, pid: e.pid || '' };
+          });
+        });
+        sessionStorage.setItem(BACKUP_KEY, JSON.stringify({ v: 1, tab: state.tab, stacks: out }));
+      } catch (e) {}
+    }, 120);
+  }
+  function backupLoad() {
+    try {
+      var raw = sessionStorage.getItem(BACKUP_KEY);
+      if (!raw) return null;
+      var b = JSON.parse(raw);
+      if (!b || b.v !== 1 || !b.stacks || !b.stacks[b.tab] || !b.stacks[b.tab].length) return null;
+      return b;
+    } catch (e) { return null; }
+  }
+  /* 현재 칸의 스크롤·UI 를 메모리 캐시와 history.state 에 기록 */
+  function syncHistoryState() {
+    var e = current();
+    if (!e) return;
+    var hs = history.state;
+    if (!hs || hs.nk !== 1) return;
+    e.scrollY = Math.max(0, Math.round(window.scrollY || 0));
+    liveSave(e);
+    var snap = snapshot(); snap.idx = Math.max(1, currentIdx());
+    try { history.replaceState(snap, '', hashFor(e)); } catch (err) {}
+    backupSave();
+  }
+  function uiSave(entry, patch) {
+    if (!entry) return;
+    entry.ui = Object.assign(entry.ui || {}, patch || {});
+    liveSave(entry);
+    backupSave();
+    if (entry !== current()) return;
+    if (uiSyncTimer) clearTimeout(uiSyncTimer);
+    uiSyncTimer = setTimeout(function () {
+      uiSyncTimer = null;
+      if (entry !== current()) return;
+      var hs = history.state;
+      if (!hs || hs.nk !== 1) return;
+      var snap = snapshot(); snap.idx = Math.max(1, currentIdx());
+      try { history.replaceState(snap, '', hashFor(entry)); } catch (err) {}
+    }, 120);
+  }
+  function stopScrollRestore() { pendingRestore = null; }
+  function startScrollRestore(y, token) {
+    y = Math.max(0, Number(y) || 0);
+    if (!y) { pendingRestore = null; try { window.scrollTo(0, 0); } catch (e) {} return; }
+    pendingRestore = { token: token, y: y, until: Date.now() + SCROLL_RESTORE_MS };
+    if (restoreLoop) return;
+    restoreLoop = true;
+    (function tick() {
+      requestAnimationFrame(function () {
+        var p = pendingRestore;
+        if (!p) { restoreLoop = false; return; }
+        if (p.token !== gen || Date.now() > p.until) { pendingRestore = null; restoreLoop = false; return; }
+        var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        var target = Math.min(p.y, max);
+        if (Math.abs(window.scrollY - target) > 1) { try { window.scrollTo(0, target); } catch (e) {} }
+        tick();
+      });
+    })();
+  }
+  function reapplyScroll() {
+    var p = pendingRestore;
+    if (!p || p.token !== gen) return;
+    var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    try { window.scrollTo(0, Math.min(p.y, max)); } catch (e) {}
+  }
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { stopScrollRestore(); }, { capture: true, passive: true });
+  });
+  window.addEventListener('scroll', function () {
+    var e = current();
+    if (!e) return;
+    e.scrollY = Math.max(0, Math.round(window.scrollY || 0));
+    liveSave(e);
+    backupSave();
+  }, { passive: true });
   function hashFor(entry) {
     var q = new URLSearchParams();
     var p = entry.params || {};
@@ -132,21 +243,37 @@
       ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
     }
     if (st.length) st[st.length - 1].scrollY = window.scrollY;
-    var entry = { route: route, params: params || {}, sheet: null, scrollY: 0 };
+    /* v6.6: 떠나기 전 현재 칸의 스크롤·UI 상태를 history.state 에 확정해 둔다(뒤로 돌아올 때 그대로 복원) */
+    syncHistoryState();
+    var prevTop = st[st.length - 1];
+    var prevUi = (opts.replace && prevTop && prevTop.route === route) ? (prevTop.ui || {}) : null;
+    var entry = { route: route, params: params || {}, sheet: null, scrollY: 0, ui: {}, pid: newPid() };
+    /* 같은 화면을 대체할 때(주변 분류 필터 변경)는 보던 지도 위치·줌과 검색어 초안을 이어 가고 펼침은 새 결과에 맞게 초기화 */
+    if (prevUi && route === 'home') {
+      if (prevUi.map) entry.ui.map = clone(prevUi.map);
+      if (prevUi.q != null) entry.ui.q = prevUi.q;
+    }
     if (opts.sheet) entry._sheet = opts.sheet;
     if (opts.replace) { st[st.length - 1] = entry; pushHistory(true); }
     else { st.push(entry); pushHistory(false); }
+    backupSave();
     render({ scrollTop: true });
   };
   app.replace = function (route, params) { app.push(route, params, { replace: true }); };
   app.back = function () {
+    syncHistoryState();
     var idx = currentIdx();
     if (idx > 1) { history.back(); return; }
     if (state.tab !== 'home') { app.switchTab('home'); return; }
     window.scrollTo({ top: 0 });
   };
   app.goHome = function () { app.switchTab('home'); };
-  app.refresh = function () { render({}); };
+  app.refresh = function () {
+    /* v6.6: 관심 저장·비교 담기 같은 화면 갱신에서도 스크롤 위치가 튀지 않게 */
+    var e = current();
+    if (e) e.scrollY = Math.max(0, Math.round(window.scrollY || 0));
+    render({ restore: true });
+  };
 
   app.switchTab = function (key) {
     /* v6.1: 지역을 정하기 전(첫 진입)에는 탭(주변·혜택·관심)으로 빠져나가지 못하게 — 첫 화면으로 되돌린다 */
@@ -163,20 +290,23 @@
     if (!state.stacks[key] || !state.stacks[key].length) state.stacks[key] = [rootEntry(key)];
     if (state.tab === key) {
       var st = state.stacks[key];
-      if (st.length > 1) { st.length = 1; st[0] = rootEntry(key); pushHistory(true); render({ scrollTop: true }); }
+      if (st.length > 1) { stopScrollRestore(); st.length = 1; st[0] = rootEntry(key); pushHistory(true); backupSave(); render({ scrollTop: true }); }
       else window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (stack().length) current().scrollY = window.scrollY;
+    /* v6.6: 떠나는 탭의 현재 칸에 스크롤·UI 상태를 기록하고(history.state), 돌아가는 탭의 마지막 화면 상태(스크롤 포함)를 그대로 복원한다 */
+    syncHistoryState();
     state.tab = key;
     pushHistory(false);
-    render({ scrollTop: true });
+    backupSave();
+    render({ restore: true });
   };
 
   /* ── 시트 ── */
   app.openSheet = function (name, params) {
     if (!NK.sheets[name]) { ui.toast('이 기능은 아직 준비 중이에요'); return; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    syncHistoryState();
     var entry = current();
     entry.sheet = { name: name, params: params || {} };
     pushHistory(false);
@@ -205,6 +335,7 @@
     var e = current(); if (e) e.sheet = null;
     var sn = snapshot(); sn.idx = Math.max(1, currentIdx());
     try { history.replaceState(sn, '', location.hash); } catch (err) {}
+    backupSave();
   };
   function showSheet(name, params) {
     var maker = NK.sheets[name];
@@ -224,6 +355,7 @@
     ['benefits', 'fav'].forEach(function (k) { state.stacks[k] = [rootEntry(k)]; });
     ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
     collapseHistoryToCurrent();
+    backupSave();
     render({ scrollTop: true });
     ui.toast(store.regionLabel() + ' 기준으로 열었어요');
   };
@@ -238,6 +370,7 @@
     ['benefits', 'fav'].forEach(function (k) { if (k !== key) state.stacks[k] = [rootEntry(k)]; });
     ui.closeSheet(true); ui._sheetName = null; state.sheet = null;
     collapseHistoryToCurrent();
+    backupSave();
     render({ scrollTop: true });
   };
   app.commitSheet = function (after) {
@@ -272,13 +405,17 @@
       toast: ui.toast, data: data, store: store,
       openSheetWith: app.openSheetWith,
       map: function (handle) { if (mapHandle) { try { mapHandle.destroy(); } catch (e) {} } mapHandle = handle; },
+      /* v6.6: 화면별 임시 상태를 히스토리 state 에 보관 — 뒤로가기·탭 복귀·새로고침에도 그대로 남는다 */
+      ui: function () { return entry.ui || (entry.ui = {}); },
+      saveUI: function (patch) { uiSave(entry, patch); },
+      reapplyScroll: reapplyScroll,
       isCurrent: function () { return token === gen; },
       token: token
     };
     paintChrome(chrome);
     view.setAttribute('aria-busy', 'true');
     view.replaceChildren(ui.state({ loading: true, title: '불러오는 중', desc: '자료를 가져오고 있어요' }));
-    if (opts.scrollTop) window.scrollTo(0, 0);
+    if (opts.scrollTop) { stopScrollRestore(); window.scrollTo(0, 0); }
     var screen = NK.screens[entry.route];
     var result;
     try {
@@ -290,7 +427,7 @@
       view.setAttribute('aria-busy', 'false');
       if (!node) node = ui.state({ icon: 'info', title: '표시할 내용이 없어요' });
       view.replaceChildren(node);
-      if (opts.restore) { try { window.scrollTo(0, entry.scrollY || 0); } catch (e) {} }
+      if (opts.restore) startScrollRestore(entry.scrollY || 0, token);
       if (entry._sheet) { var sn = entry._sheet; delete entry._sheet; app.openSheet(sn); }
     }).catch(function (err) { showError(token, err); });
   }
@@ -333,6 +470,7 @@
       suppressGuardPop = false;
       var s0 = snapshot(); s0.idx = 1;
       try { history.pushState(s0, '', hashFor(current())); } catch (e) {}
+      backupSave();
       return;
     }
     /* 인트로 팝업이 열려 있으면 뒤로가기는 팝업만 닫는다 */
@@ -350,6 +488,7 @@
       state.stacks.home = [rootEntry(store.isFirstRun() ? 'start' : 'home')];
       state.sheet = null; ui.closeSheet(true); ui._sheetName = null;
       pushHistory(false);
+      backupSave();
       render({ scrollTop: true });
       return;
     }
@@ -379,16 +518,25 @@
   /* ── popstate ── */
   window.addEventListener('popstate', function (e) {
     var s = e.state;
+    /* v6.6: 지금 화면을 떠나기 전에 스크롤·UI 상태를 메모리 캐시에 남긴다(하드웨어 뒤로가기는 replaceState 기회가 없다) */
+    var leaving = current();
+    if (leaving) { leaving.scrollY = Math.max(0, Math.round(window.scrollY || 0)); liveSave(leaving); }
+    stopScrollRestore();
     if (!s || s.nkGuard || s.nk !== 1) { onGuardPop(); return; }
     var prev = current();
     var prevTab = state.tab, prevDepth = stack().length;
-    var sameView = Boolean(prev) && prevTab === s.tab && prevDepth === s.depth && prev.route === s.entry.route &&
-      JSON.stringify(prev.params || {}) === JSON.stringify(s.entry.params || {});
+    var ent = clone(s.entry);
+    /* 같은 칸(pid)으로 돌아오면 메모리에 남은 최신 스크롤·UI 상태를 우선 적용 */
+    var lv = liveGet(ent.pid);
+    if (lv) { ent.scrollY = lv.scrollY; if (lv.ui) ent.ui = clone(lv.ui); else if (!ent.ui) ent.ui = {}; }
+    if (!ent.ui) ent.ui = {};
+    var sameView = Boolean(prev) && prevTab === s.tab && prevDepth === s.depth && prev.route === ent.route &&
+      JSON.stringify(prev.params || {}) === JSON.stringify(ent.params || {});
     var newTab = s.tab;
     var curSt = state.stacks[newTab] || [];
     var st = curSt.slice(0, s.depth);
     while (st.length < s.depth) st.push(rootEntry(newTab));
-    st[s.depth - 1] = clone(s.entry);
+    st[s.depth - 1] = ent;
     state.stacks[newTab] = st;
     state.tab = newTab;
     var prevSheet = state.sheet;
@@ -398,8 +546,12 @@
       /* 같은 화면에서 시트만 열고 닫은 경우 — 화면은 그대로 두고 시트만 바꾼다(스크롤·지도 유지) */
       if (s.sheet) {
         if (prevSheet !== newSheet || ui._sheetName !== newSheet || !ui.sheetOpen()) showSheet(newSheet, (s.sheet.params) || {});
+        backupSave();
       } else {
         ui.closeSheet(true); ui._sheetName = null;
+        backupSave();
+        /* v6.6: 시트 닫기가 아니라 같은 화면(시트 없음)이 겹쳐 있는 중복 칸(탭 재탭 등)이면 한 칸 더 건너뛴다 */
+        if (!prevSheet && !ui.sheetOpen() && typeof s.idx === 'number' && s.idx > 1) { try { history.back(); } catch (err) {} }
       }
       return;
     }
@@ -410,11 +562,13 @@
       state.stacks.home = [rootEntry('home')];
       state.sheet = null; ui.closeSheet(true); ui._sheetName = null;
       try { var snapH = snapshot(); snapH.idx = typeof s.idx === 'number' ? s.idx : 1; history.replaceState(snapH, '', hashFor(current())); } catch (err) {}
+      backupSave();
       render({ scrollTop: true });
       return;
     }
     if (newSheet) showSheet(newSheet, (s.sheet && s.sheet.params) || {});
     else { ui.closeSheet(true); ui._sheetName = null; }
+    backupSave();
     render({ restore: true });
   });
 
@@ -491,13 +645,46 @@
     if (route !== 'start' && !NK.screens[route]) { route = 'home'; info.params = {}; }
     var tabKey = ROOT_OF[route] ? route : (BENEFIT_ROUTES.indexOf(route) > -1 ? 'benefits' : 'home');
     state.tab = tabKey;
-    var entry = { route: route, params: info.params || {}, sheet: null, scrollY: 0 };
-    state.stacks[tabKey] = [rootEntry(tabKey)];
-    if (route === 'benefits' && info.params && info.params.sub) {
-      /* v6.2: 혜택 하위 분류 딥링크는 [혜택 타일 그리드, 하위 목록] 두 칸으로 — 뒤로가기 시 타일 그리드로 */
-      state.stacks[tabKey].push(entry);
-    } else if (route !== ROOT_OF[tabKey]) state.stacks[tabKey].push(entry);
-    else state.stacks[tabKey][0] = entry;
+    var entry = { route: route, params: info.params || {}, sheet: null, scrollY: 0, ui: {}, pid: newPid() };
+    /* v6.6: 새로고침·웹뷰 재생성 직후에도 탭별 스택과 화면 상태(필터·펼침·지도·스크롤)를 되살린다(주소가 같은 백업만) */
+    var bk = (route !== 'start') ? backupLoad() : null;
+    var restored = false;
+    if (bk) {
+      /* v6.6: 주소가 어떤 탭의 스택 꼭대기와 같은지 먼저 찾는다(상세 화면 새로고침 포함) */
+      var wantTab = null;
+      ['home', 'benefits', 'fav'].forEach(function (k) {
+        var arr = bk.stacks && bk.stacks[k];
+        if (wantTab || !arr || !arr.length) return;
+        var tp = arr[arr.length - 1];
+        if (tp && tp.route === route && JSON.stringify(tp.params || {}) === JSON.stringify(info.params || {})) wantTab = k;
+      });
+      if (wantTab) {
+        var okTabs = ['home', 'benefits', 'fav'].every(function (k) {
+          var arr = bk.stacks[k];
+          if (!arr || !arr.length) { bk.stacks[k] = [rootEntry(k)]; return true; }
+          return arr.every(function (e) { return e && e.route && NK.screens[e.route] && e.route !== 'start'; });
+        });
+        if (okTabs) {
+          ['home', 'benefits', 'fav'].forEach(function (k) {
+            bk.stacks[k] = bk.stacks[k].map(function (e) {
+              return { route: e.route, params: e.params || {}, sheet: null, scrollY: e.scrollY || 0, ui: e.ui || {}, pid: e.pid || newPid() };
+            });
+          });
+          state.tab = wantTab;
+          state.stacks.home = bk.stacks.home; state.stacks.benefits = bk.stacks.benefits; state.stacks.fav = bk.stacks.fav;
+          restored = true;
+        }
+      }
+    }
+    if (!restored) {
+      state.stacks[tabKey] = [rootEntry(tabKey)];
+      if (route === 'benefits' && info.params && info.params.sub) {
+        /* v6.2: 혜택 하위 분류 딥링크는 [혜택 타일 그리드, 하위 목록] 두 칸으로 — 뒤로가기 시 타일 그리드로 */
+        state.stacks[tabKey].push(entry);
+      } else if (route !== ROOT_OF[tabKey]) state.stacks[tabKey].push(entry);
+      else state.stacks[tabKey][0] = entry;
+    }
+    tabKey = state.tab;
     /* v6.2: 히스토리 맨 아래에 가드 칸을 깔고, 현재 탭 스택만큼 화면 칸을 쌓는다 */
     try { history.replaceState({ nkGuard: 1, idx: 0 }, '', location.pathname + location.search); } catch (e) {}
     var stB = state.stacks[tabKey];
@@ -505,7 +692,8 @@
       var snapI = { nk: 1, tab: tabKey, depth: i + 1, entry: clone(stB[i]), sheet: stB[i].sheet ? clone(stB[i].sheet) : null, idx: i + 1 };
       try { history.pushState(snapI, '', hashFor(stB[i])); } catch (e) {}
     }
-    render({});
+    backupSave();
+    render(restored ? { restore: true } : {});
     if (info.sheet) { var ps = info.sheet; setTimeout(function () { app.openSheet(ps); }, 60); }
   }
 

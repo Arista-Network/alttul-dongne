@@ -142,11 +142,11 @@
     return parts.join(' · ');
   }
 
-  function showPinCard(host, ctx, item) {
+  function showPinCard(host, ctx, item, onClose) {
     host.replaceChildren();
     var card = h('div', { class: 'v6-pincard', role: 'dialog', aria: { label: item.name + ' 미니 카드' } });
     var close = h('button', { type: 'button', class: 'v6-pincard-close', aria: { label: '닫기' } }, icon('close'));
-    close.addEventListener('click', function () { host.replaceChildren(); });
+    close.addEventListener('click', function () { host.replaceChildren(); if (onClose) onClose(); });
     var sum = data.summaryOf(item);
     card.appendChild(h('div', { class: 'v6-pincard-head' },
       h('span', { class: 'badge badge-topic t-places', text: data.catLabel(item.cat) }),
@@ -186,6 +186,9 @@
 
   function homeView(ctx) {
     var p = ctx.params || {};
+    /* v6.6: 화면 임시 상태(검색어 초안·펼침 수·지도 중심/줌·선택한 핀)를 히스토리 state 에 보관한다 */
+    var st = ctx.ui();
+    function clearPin() { st.pinId = null; ctx.saveUI({ pinId: null }); }
     var f = homeFilter(ctx);
     var cat = f.cat, free = f.free;
     var activeKey = (cat === 'parking' && free === '1') ? 'free' : cat;
@@ -197,7 +200,8 @@
 
     /* 통합검색 1개 */
     var field = h('input', { type: 'search', placeholder: '장소·시설·혜택 검색', attrs: { 'aria-label': '통합 검색', enterkeyhint: 'search' } });
-    field.value = p.q || '';
+    field.value = st.q != null ? st.q : (p.q || '');
+    field.addEventListener('input', function () { ctx.saveUI({ q: field.value }); });
     function submitSearch() {
       var q = field.value.replace(/\s+/g, ' ').trim();
       if (!q) return;
@@ -288,7 +292,9 @@
       var LIST_STEP = 20;
       var INIT = view === 'list' ? 10 : 5;
       /* v6.2: 현재 지도 범위(getBounds) 안의 항목만 목록·핀에 보여 준다. 펼침은 범위가 바뀌면 초기값으로 리셋 */
-      var page = { items: view === 'list' ? res.rows : res.rows, expanded: INIT, boundsMode: false };
+      /* v6.6: ‘더보기’ 펼침 수를 화면 상태에서 복원 */
+      var savedExp = Number(st.expanded);
+      var page = { items: res.rows, expanded: (savedExp > INIT ? Math.min(savedExp, LIST_MAX) : INIT), boundsMode: false };
       var mapH = null;
       var lastBoundsKey = '';
       /* v6.4: 하단 '무료 주차장만' 버튼은 상단 '무료주차' 필터로 옮겼다(중복 제거) */
@@ -349,6 +355,7 @@
           listBox.appendChild(h('div', { class: 'pad-bottom' }));
           listBox.appendChild(mkBtn('더보기 (남은 ' + remain + '곳)', 'btn-outline v62-more-btn', function () {
             page.expanded = Math.min(page.expanded + LIST_STEP, LIST_MAX);
+            ctx.saveUI({ expanded: page.expanded });
             paintList();
           }));
         } else if (rows.length > LIST_MAX) {
@@ -359,6 +366,8 @@
         if (!b || !ctx.isCurrent()) return;
         var sw = b.sw, ne = b.ne;
         var key = [sw[0], sw[1], ne[0], ne[1]].map(function (n) { return Number(n).toFixed(5); }).join(',');
+        /* v6.6: 첫 범위 계산(onReady 대신 idle 로 늦게 오는 경우 포함)은 복원된 펌침 수를 유지한다 */
+        if (!lastBoundsKey) force = true;
         if (!force && key === lastBoundsKey) return;
         lastBoundsKey = key;
         page.boundsMode = true;
@@ -368,11 +377,14 @@
           var la = Number(it.lat), ln = Number(it.lng);
           return la >= sw[0] && la <= ne[0] && ln >= sw[1] && ln <= ne[1];
         });
-        page.expanded = INIT;
+        page.expanded = force ? Math.max(INIT, page.expanded) : INIT;
+        if (!force) ctx.saveUI({ expanded: INIT });
         if (mapH && mapH.setItems) mapH.setItems(page.items.map(function (r) { return r.item; }).slice(0, 80));
         cardHost.replaceChildren();
         paintHead();
         paintList();
+        /* v6.6: 지도 준비·범위 계산으로 목록 높이가 바뀐 뒤에도 복원 중인 스크롤 위치를 다시 맞춘다 */
+        ctx.reapplyScroll();
       }
       var debouncedBounds = U.debounce(function (b) { applyBounds(b, false); }, 120);
 
@@ -389,22 +401,32 @@
           }
         } else {
           var failed = false;
+          /* v6.6: 뒤로 돌아왔을 때 보던 지도 중심·줌 그대로 다시 연다 */
+          var savedMap = (st.map && isFinite(Number(st.map.lat)) && isFinite(Number(st.map.lng))) ? st.map : null;
+          var mapCenter = savedMap ? [Number(savedMap.lat), Number(savedMap.lng)] : res.center;
+          var mapZoom = savedMap && Number(savedMap.zoom) ? Number(savedMap.zoom) : (res.center ? 13 : 7);
           mapH = ui.mapView(mapHost, {
-            center: res.center, zoom: res.center ? 13 : 7, items: withCoords.slice(0, 80).map(function (r) { return r.item; }),
+            center: mapCenter, zoom: mapZoom, items: withCoords.slice(0, 80).map(function (r) { return r.item; }),
             youAreHere: store.place ? [Number(store.place.lat), Number(store.place.lng)] : null,
             onReady: function () {
               if (!mapH) return;
               var b = mapH.getBounds();
               if (b) applyBounds(b, true);
+              /* v6.6: 선택해 둔 핀 미니 카드 복원 */
+              if (st.pinId) {
+                var hit = res.rows.filter(function (r) { return String(r.item.id) === String(st.pinId); })[0];
+                if (hit) showPinCard(cardHost, ctx, hit.item, clearPin);
+              }
             },
             onMoveEnd: function (center, zoom, bounds) {
+              if (center) ctx.saveUI({ map: { lat: center[0], lng: center[1], zoom: zoom } });
               if (bounds) debouncedBounds(bounds);
             },
             onFail: function () {
               if (failed) return; failed = true;
               mapHost.replaceChildren(h('div', { class: 'map-canvas' }, h('div', { class: 'map-fallback' }, icon('pin'), h('span', { text: '지도를 불러오지 못했어요. 목록 보기는 계속 쓸 수 있어요.' }))));
             },
-            onPick: function (it) { showPinCard(cardHost, ctx, it); }
+            onPick: function (it) { st.pinId = it.id; ctx.saveUI({ pinId: it.id }); showPinCard(cardHost, ctx, it, clearPin); }
           });
           ctx.map(mapH);
         }
@@ -757,10 +779,12 @@
     return Promise.resolve({ kind: 'list', res: null, items: [], row: null });
   }
 
-  function pagerList(host, items, makeRow, opts) {
+  function pagerList(host, items, makeRow, opts, ctx, stateKey) {
     opts = opts || {};
     var initial = opts.initial || 10, step = opts.step || 20, limit = opts.limit || 80, unit = opts.unit || '건';
-    var expanded = initial;
+    /* v6.6: ‘더보기’로 펀침한 수를 화면 상태에 보관해 뒤로 돌아오면 그대로 펀쳐 보여 준다 */
+    var saved = (ctx && stateKey) ? Number(ctx.ui()[stateKey]) : 0;
+    var expanded = (saved > initial ? Math.min(saved, limit) : initial);
     function paint() {
       host.replaceChildren();
       var shown = Math.min(items.length, expanded, limit);
@@ -770,6 +794,7 @@
         host.appendChild(h('div', { class: 'pad-bottom' }));
         host.appendChild(mkBtn('더보기 (남은 ' + remain + unit + ')', 'btn-outline v62-more-btn', function () {
           expanded = Math.min(expanded + step, limit);
+          if (ctx && stateKey) { var patch = {}; patch[stateKey] = expanded; ctx.saveUI(patch); }
           paint();
         }));
       } else if (items.length > limit) {
@@ -813,6 +838,7 @@
     var sub = subHit.key;
     var p = ctx.params || {};
     var district = store.district || '';
+    var st = ctx.ui();
     ctx.chrome({ title: subHit.label, back: true, showRegion: false });
     var root = h('div', { class: 'v6-benefits v62-benefits-sub' });
 
@@ -823,11 +849,15 @@
       b.addEventListener('click', function () {
         if (sub === c.key) return;
         benefitChipScroll.x = chips.scrollLeft;
+        ctx.saveUI({ chipScroll: chips.scrollLeft });
         ctx.replace('benefits', { sub: c.key });
       });
       chips.appendChild(b);
     });
-    chips.addEventListener('scroll', function () { benefitChipScroll.x = chips.scrollLeft; }, { passive: true });
+    chips.addEventListener('scroll', function () {
+      benefitChipScroll.x = chips.scrollLeft;
+      if (st.paintedChips) ctx.saveUI({ chipScroll: chips.scrollLeft });
+    }, { passive: true });
     root.appendChild(chips);
 
     /* v6.3: 카테고리 안쪽 맨 위 — 대상·혜택·사용법 3줄 요약 */
@@ -852,7 +882,8 @@
         if (!chips.isConnected) { if (--tries > 0) setTimeout(tick, 30); return; }
         try {
           var max = Math.max(0, chips.scrollWidth - chips.clientWidth);
-          chips.scrollLeft = Math.min(benefitChipScroll.x || 0, max);
+          var wantX = (typeof st.chipScroll === 'number') ? st.chipScroll : (benefitChipScroll.x || 0);
+          chips.scrollLeft = Math.min(wantX, max);
           var sel = chips.querySelector('button[aria-pressed="true"]');
           if (sel) {
             var cr = chips.getBoundingClientRect(), sr = sel.getBoundingClientRect();
@@ -861,6 +892,7 @@
             }
           }
           benefitChipScroll.x = chips.scrollLeft;
+          st.paintedChips = true;
         } catch (e) {}
       })();
     })();
@@ -901,13 +933,13 @@
           list.appendChild(h('h3', { class: 'v6-sub-title', text: '내가 받을 수 있는 개인 혜택 (' + person.length + ')' }));
           var personHost = h('div');
           list.appendChild(personHost);
-          pagerList(personHost, person, function (d) { return deadlineRow(d, ctx); }, { initial: 10, step: 20, limit: 80, unit: '건' });
+          pagerList(personHost, person, function (d) { return deadlineRow(d, ctx); }, { initial: 10, step: 20, limit: 80, unit: '건' }, ctx, 'pgPerson');
         }
         if (biz.length) {
           list.appendChild(h('h3', { class: 'v6-sub-title', text: '사업자·기관 공고 (' + biz.length + ')' }));
           var bizHost = h('div');
           list.appendChild(bizHost);
-          pagerList(bizHost, biz, function (d) { return deadlineRow(d, ctx); }, { initial: 3, step: 20, limit: 80, unit: '건' });
+          pagerList(bizHost, biz, function (d) { return deadlineRow(d, ctx); }, { initial: 3, step: 20, limit: 80, unit: '건' }, ctx, 'pgBiz');
         }
         return root;
       }
@@ -928,7 +960,7 @@
         status.textContent = store.regionLabel() + ' · ' + items.length + '건' + (payload.mine ? ' · 내 조건 기준' : '');
         pagerList(list, items, function (it) {
           return ui.row({ icon: 'tag', title: it.name, sub: [data.gov24Deadline(it.raw), it.raw.org].filter(Boolean).join(' · '), onClick: function () { ctx.navigate('benefit', { cat: 'gov24', id: it.id }); } });
-        }, { initial: 10, step: 20, limit: 80, unit: '건', moreNote: '상위 80건만 보여 드려요. 통합검색에서 사업명으로 찾아보세요.' });
+        }, { initial: 10, step: 20, limit: 80, unit: '건', moreNote: '상위 80건만 보여 드려요. 통합검색에서 사업명으로 찾아보세요.' }, ctx, 'pgList');
         return root;
       }
 
@@ -959,7 +991,7 @@
         if (!needsPortal || !NK.v63) return rowEl;
         /* v6.3: 포털이 지역 직링크를 지원하지 않는 곳 — 목록 카드마다 시설명·주소 복사 버튼 */
         return NK.v63.copyCard(rowEl, it.name || o.title || '', it.address || it.district || '');
-      }, { initial: 10, step: 20, limit: limit, unit: unit, moreNote: '상위 ' + limit + unit + '만 보여 드려요.' });
+      }, { initial: 10, step: 20, limit: limit, unit: unit, moreNote: '상위 ' + limit + unit + '만 보여 드려요.' }, ctx, 'pgList');
       if (needsPortal) {
         var portalLink = NK.v63 && NK.v63.portal(sub);
         if (portalLink) tail.appendChild(NK.v63.portalBlock(ctx, portalLink));
@@ -1234,10 +1266,12 @@
   S.results = function (ctx) {
     var q = (ctx.params.q || '').trim();
     var kind = ctx.params.kind || 'all';
+    var st = ctx.ui();
     ctx.chrome({ title: '검색 결과' });
     var root = h('div', { class: 'v6-results' });
     var field = h('input', { type: 'search', placeholder: '주차장·화장실·착한가격·행사·혜택 다 찾기', attrs: { 'aria-label': '통합 검색', enterkeyhint: 'search' } });
-    field.value = q;
+    field.value = st.q != null ? st.q : q;
+    field.addEventListener('input', function () { ctx.saveUI({ q: field.value }); });
     function submit() {
       var v = field.value.replace(/\s+/g, ' ').trim();
       if (!v) return;
@@ -1393,11 +1427,13 @@
   }
 
   function shopsView(ctx) {
+    var st0 = ctx.ui ? ctx.ui() : {};
     var st = shopState(ctx);
     ctx.chrome({ title: '착한가격', back: false });
     var root = h('div', { class: 'v6-shops' });
     var field = h('input', { type: 'search', placeholder: '업소·메뉴 검색 (예: 김치찌개)', attrs: { 'aria-label': '업소·메뉴 검색', enterkeyhint: 'search' } });
-    field.value = st.q;
+    field.value = st0.q != null ? st0.q : st.q;
+    if (ctx.saveUI) field.addEventListener('input', function () { ctx.saveUI({ q: field.value }); });
     function go() { ctx.replace('shops', shopParams(st, { q: field.value.replace(/\s+/g, ' ').trim() })); }
     field.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     root.appendChild(h('div', { class: 'field-row' }, h('div', { class: 'search-field grow' }, icon('search'), field), mkBtn('검색', 'link-inline', go)));
@@ -1462,7 +1498,7 @@
     });
   }
   S.shops = function (ctx) { return shopsView(ctx); };
-  S.shopsMap = function (ctx) { var merged = Object.assign({}, ctx.params || {}, { view: 'map' }); return shopsView({ params: merged, route: 'shops', token: ctx.token, chrome: ctx.chrome, navigate: ctx.navigate, replace: ctx.replace, back: ctx.back, toast: ctx.toast, map: ctx.map, isCurrent: ctx.isCurrent }); };
+  S.shopsMap = function (ctx) { var merged = Object.assign({}, ctx.params || {}, { view: 'map' }); return shopsView({ params: merged, route: 'shops', token: ctx.token, chrome: ctx.chrome, navigate: ctx.navigate, replace: ctx.replace, back: ctx.back, toast: ctx.toast, map: ctx.map, ui: ctx.ui, saveUI: ctx.saveUI, reapplyScroll: ctx.reapplyScroll, isCurrent: ctx.isCurrent }); };
 
   /* 착한가격 상세 — 간단히: 이름 · 대표 가격 · 길찾기 · 관심 · 비교 · 공유 · 메뉴 목록 */
   S.shopdetail = function (ctx) {
@@ -1680,7 +1716,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.5', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.6', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1688,11 +1724,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.5';
+    var ver = '6.6';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.5 (앱 ' + v + ')';
+        if (v) ver = '6.6 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');
