@@ -32,7 +32,12 @@ html[data-font="huge"] .v6-home-chips { grid-template-columns: repeat(2, minmax(
 .v6-loc-btn { flex: 0 0 auto; width: auto; min-height: 56px; padding: 0 12px; gap: 4px; font-weight: 750; }
 .v6-loc-btn svg { width: 18px; height: 18px; }
 .v6-map-host { position: relative; }
-.v6-map-host .map-canvas { height: 42vh; min-height: 240px; margin: 0; }
+/* v6.8: 지도 높이를 화면 높이 비례 clamp 로 — 작은 폰에서도 지도 아래 '현재 지도 범위' 머리말과 목록 첫 줄이 하단 탭 위에 보이게 */
+.v6-map-host .map-canvas { height: clamp(190px, 32vh, 300px); height: clamp(190px, 32svh, 300px); min-height: 0; margin: 0; }
+/* v6.8: 주유소처럼 상단 컨트롤(유종·정렬)이 두 줄 더 붙는 화면은 지도를 45px 더 낮춰 목록 머리말·첫 줄 자리를 확보(폰 폭에서만) */
+@media (max-width: 720px) {
+  .v6-home > .v65-gas-sort ~ .v6-map-host .map-canvas { height: clamp(180px, calc(32vh - 45px), 300px); height: clamp(180px, calc(32svh - 45px), 300px); }
+}
 .v6-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 2px 0; }
 .v6-list-title { font-size: 1.04rem; font-weight: 850; margin: 0; }
 .v6-list-count { font-size: .86rem; color: var(--sub); font-weight: 650; }
@@ -241,7 +246,7 @@ html[data-night="1"] .seg.track { background: #1b212d; }
 .v65-gas-bar, .v65-gas-sort { margin: 0; min-width: 0; }
 .v65-gas-bar .seg, .v65-gas-sort .seg { margin: 0; }
 .v65-gas-bar .seg button { min-height: 46px; font-size: .9rem; }
-.v65-gas-sort .seg button { min-height: 42px; font-size: .86rem; }
+.v65-gas-sort .seg button { min-height: 44px; font-size: .86rem; }
 html[data-font="large"] .v65-gas-bar .seg button, html[data-font="large"] .v65-gas-sort .seg button { font-size: .86rem; }
 html[data-font="huge"] .v65-gas-bar .seg button, html[data-font="huge"] .v65-gas-sort .seg button { font-size: .82rem; padding: 4px 2px; }
 /* ── 주유소 목록 행: 상호 · 유종별 가격(선택 유종 강조) · 상표/셀프/거리 · 주소 ── */
@@ -262,3 +267,36 @@ html[data-font="huge"] .v65-gas-bar .seg button, html[data-font="huge"] .v65-gas
 .v65-dprice.off .v65-dprice-v { font-size: .82rem; font-weight: 650; color: var(--sub); white-space: normal; }
 html[data-font="huge"] .v65-gas-detail-prices { grid-template-columns: 1fr; }
 html[data-font="large"] .v65-dprice-v, html[data-font="huge"] .v65-dprice-v { font-size: .9rem; }
+
+/* ══════════ v6.8 ══════════ */
+/* ── 폰 해상도별 지도·목록 최적화: 작은 화면(360×640·360×740 등)에서는 간격을 살짝 압축하고 지도를 더 낮춘다(터치 최소 44px 유지) ── */
+@media (max-height: 760px) {
+  .topbar { padding-bottom: 2px; }
+  .topbar-inner { min-height: 48px; }
+  main#view { padding-top: 2px; }
+  .v6-home { gap: 4px; }
+  .v6-search input { min-height: 46px; }
+  .v6-home-chips { gap: 4px; }
+  .v6-home-chips button.v64-filter-chip { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+  .v65-gas-bar .seg, .v6-home-tools .seg, .v65-gas-sort .seg { padding: 2px; }
+  .v65-gas-bar .seg button, .v6-home-tools .seg button, .v65-gas-sort .seg button { min-height: 44px; }
+  .v6-loc-btn { min-height: 48px; }
+  .v6-home > .note { margin: 4px 2px; font-size: .8rem; line-height: 1.3; }
+  .v6-list-head { margin: 2px 2px 0; }
+  .v6-map-host .map-canvas { height: clamp(170px, 27vh, 240px); height: clamp(170px, 27svh, 240px); }
+  .v6-home > .v65-gas-sort ~ .v6-map-host .map-canvas { height: clamp(170px, 27vh, 240px); height: clamp(170px, 27svh, 240px); }
+}
+@media (max-height: 680px) {
+  .topbar { padding-bottom: 0; }
+  .topbar-inner { min-height: 44px; }
+  .topbar .region-btn, .topbar .icon-btn { min-height: 44px; }
+  main#view { padding-top: 0; }
+  .v6-home { gap: 2px; }
+  .v6-search input { min-height: 44px; }
+  .v6-home-chips { gap: 2px; }
+  .v65-gas-bar .seg, .v6-home-tools .seg, .v65-gas-sort .seg { padding: 0; }
+  .v6-loc-btn { min-height: 44px; }
+  .v6-home > .note { margin: 0 2px; font-size: .8rem; line-height: 1.3; }
+  .v6-list-head { margin: 0 2px; }
+  .v6-list-title { font-size: .98rem; }
+}
