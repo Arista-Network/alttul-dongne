@@ -480,6 +480,25 @@
       armGuardForce();
       return;
     }
+    /* v6-9: 인트로 스플래시·업데이트 안내·아웃트로가 열려 있으면 뒤로가기는 그것만 닫는다 */
+    if (NK.shell && NK.shell.splashActive && NK.shell.splashActive()) {
+      try { NK.shell.skipSplash(); } catch (e) {}
+      lastBackAt = 0;
+      armGuardForce();
+      return;
+    }
+    if (NK.shell && NK.shell.updateOpen && NK.shell.updateOpen()) {
+      try { NK.shell.closeUpdate(); } catch (e) {}
+      lastBackAt = 0;
+      armGuardForce();
+      return;
+    }
+    if (NK.outro && NK.outro.isOpen && NK.outro.isOpen()) {
+      try { NK.outro.close(); } catch (e) {}
+      lastBackAt = 0;
+      armGuardForce();
+      return;
+    }
     var e = current();
     var rootLike = state.tab === 'home' && stack().length === 1 && (e.route === 'home' || e.route === 'start') && !e.sheet && !ui.sheetOpen();
     if (!rootLike) {
@@ -490,6 +509,16 @@
       pushHistory(false);
       backupSave();
       render({ scrollTop: true });
+      return;
+    }
+    /* v6-9: 안드로이드 앱(1.2.10+)에서는 루트 뒤로가기 → 종료 확인 아웃트로('잠깐, 나가실래요?').
+       일반 웹 브라우저는 기존 '한 번 더 누르면 종료돼요'(2.2초)를 그대로 유지한다. */
+    if (NK.outro && NK.outro.shouldShow && NK.outro.shouldShow()) {
+      lastBackAt = 0;
+      if (guardTimer) { clearTimeout(guardTimer); guardTimer = null; }
+      try { NK.outro.show(); } catch (err) {}
+      /* 아웃트로가 열린 동안 다음 뒤로가기는 시트만 닫도록 가드를 다시 세운다 */
+      armGuardForce();
       return;
     }
     var now = Date.now();

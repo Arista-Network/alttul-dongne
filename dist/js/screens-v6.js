@@ -433,8 +433,8 @@
       } else {
         mapHost.hidden = true;
       }
-      /* v6.2: 첫 방문 1회 — 집(지역 선택 완료)에 들어온 뒤 인트로 팝업 */
-      setTimeout(function () { if (ctx.isCurrent() && NK.intro && NK.intro.maybeShow) NK.intro.maybeShow(); }, 80);
+      /* v6.2: 첫 방문 1회 — 집(지역 선택 완료)에 들어온 뒤 인트로 팝업. v6.9: 스플래시가 떠 있으면 끝난 뒤 shell 이 이어서 띄운다 */
+      setTimeout(function () { if (!ctx.isCurrent() || !NK.intro || !NK.intro.maybeShow) return; if (NK.shell && NK.shell.splashActive && NK.shell.splashActive()) return; NK.intro.maybeShow(); }, 80);
       return root;
     }).catch(function () {
       if (!ctx.isCurrent()) return root;
@@ -1716,7 +1716,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.6', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.9', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1724,11 +1724,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.6';
+    var ver = '6.9';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.6 (앱 ' + v + ')';
+        if (v) ver = '6.9 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');

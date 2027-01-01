@@ -15,6 +15,8 @@
   try {
     cold = !sessionStorage.getItem('gonggongmoa:session');
     sessionStorage.setItem('gonggongmoa:session', '1');
+    /* v6.9: 인트로 스플래시는 세션당 1회 — 이미 본 세션이면 첫 페인트 전에 숨긴다(index.html 의 #v69Splash) */
+    if (sessionStorage.getItem('dongnekok.splash.v1') === '1') root.classList.add('nk-splash-seen');
   } catch (e) { cold = true; }
   window.gonggongmoaColdStart = cold;
   // 기존 앱과 같은 콜드 스타트 규칙: GPS 좌표 기록(gonggongmoa:place)은 앱을 새로 켤 때 지운다.
