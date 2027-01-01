@@ -5,7 +5,7 @@
   var cache = new Map();
   var GOV24_FILES = { '서울': 'seoul', '부산': 'busan', '대구': 'daegu', '인천': 'incheon', '대전': 'daejeon', '울산': 'ulsan', '세종': 'sejong', '경기': 'gyeonggi', '강원': 'gangwon', '충북': 'chungbuk', '충남': 'chungnam', '전북': 'jeonbuk', '전남': 'jeonnamgwangju', '광주': 'jeonnamgwangju', '경북': 'gyeongbuk', '경남': 'gyeongnam', '제주': 'jeju' };
   var LABELS = { parking: '주차장', toilets: '화장실', shops: '착한가격', facilities: '공공시설', rental: '물품 대여', energy: '에너지바우처', spaces: '공간 대관', classes: '강좌·체험', events: '행사', gov24: '지원사업', business: '사업자 지원', training: '직업 훈련', gas: '주유소' };
-  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json?v=20270101', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json', gas: 'data/gas-stations.json?v=20270101' };
+  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json?v=20270102', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json', gas: 'data/gas-stations.json?v=20270101' };
   var PROVINCE_ALIASES = {
     '서울': ['서울', '서울특별시'], '부산': ['부산', '부산광역시'], '대구': ['대구', '대구광역시'], '인천': ['인천', '인천광역시'],
     '광주': ['광주', '광주광역시', '전남광주통합특별시'], '대전': ['대전', '대전광역시'], '울산': ['울산', '울산광역시'], '세종': ['세종', '세종특별자치시'],
@@ -86,14 +86,14 @@
     /* v6.2: '전국' 선택 시 전국 공통 + 17개 시·도 지역 혜택 파일을 모두 합쳐 전국 자료를 보여 준다 */
     var nationwide = NK.store.isNationwide && NK.store.isNationwide;
     return memo('gov24:' + (nationwide ? 'all' : (fileKey || 'national')), function () {
-      return fetchJSON('data/gov24-benefits.json').then(function (national) {
+      return fetchJSON('data/gov24-benefits.json?v=20270102').then(function (national) {
         var benefits = (national.benefits || []).slice();
         var meta = national.meta || {};
         if (nationwide) {
           var keys = [];
           for (var pv in GOV24_FILES) { if (keys.indexOf(GOV24_FILES[pv]) < 0) keys.push(GOV24_FILES[pv]); }
           return Promise.all(keys.map(function (k) {
-            return fetchJSON('data/gov24-benefits-' + k + '.json').then(function (regional) {
+            return fetchJSON('data/gov24-benefits-' + k + '.json?v=20270102').then(function (regional) {
               return (regional && Array.isArray(regional.benefits)) ? regional.benefits : [];
             }).catch(function () { return []; });
           })).then(function (lists) {
@@ -103,7 +103,7 @@
           });
         }
         if (!fileKey) return normalize('gov24', benefits, meta);
-        return fetchJSON('data/gov24-benefits-' + fileKey + '.json').then(function (regional) {
+        return fetchJSON('data/gov24-benefits-' + fileKey + '.json?v=20270102').then(function (regional) {
           if (regional && Array.isArray(regional.benefits)) benefits = benefits.concat(regional.benefits);
           var m = {}; for (var k in meta) m[k] = meta[k]; m.loadedProvince = province;
           return normalize('gov24', benefits, m);
@@ -611,7 +611,7 @@
   };
 
   /* 이용처 디렉터리: childcare(아이돌봄 제공기관) · culture(문화누리카드 이용처) · sports(스포츠강좌 시설) */
-  var USE_FILES = { childcare: 'childcare-providers.json', culture: 'culture-directory.json', sports: 'sports-directory.json' };
+  var USE_FILES = { childcare: 'childcare-providers.json', culture: 'culture-directory.json?v=20270102', sports: 'sports-directory.json' };
   var USE_LABEL = { childcare: '아이돌봄 제공기관', culture: '문화누리카드 이용처', sports: '스포츠강좌 시설' };
   data.USE_LABEL = USE_LABEL;
   data.directory = function (k) {

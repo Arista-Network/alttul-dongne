@@ -357,3 +357,58 @@ html[data-night="1"] .v69-outro-badge { background: var(--soft-2); box-shadow: i
 @media (prefers-reduced-motion: reduce) {
   .v69-splash, .v69-updback, .v69-updbox, .v69-outroback, .v69-outrocard { transition: none !important; }
 }
+
+/* ══════════ v6-10 ══════════ */
+/* ── 상세 최상단 주요 액션: 네이버 지도 · 카카오맵 · 원문/공식 안내 ── */
+.v610-top-actions { display: grid; gap: 8px; margin: 8px 0 10px; }
+.v610-map-row { margin: 0; gap: 8px; }
+.v610-map-row .btn-primary, .v610-map-row .btn-outline { justify-content: center; text-align: center; width: 100%; min-height: 52px; padding: 8px 10px; gap: 6px; font-size: .95rem; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.v610-map-row svg, .v610-orig-btn svg { width: 19px; height: 19px; flex: 0 0 auto; }
+.v610-orig-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 8px 12px; gap: 6px; font-size: .92rem; font-weight: 750; line-height: 1.15; text-align: center; }
+@media (max-width: 340px) {
+  .v610-map-row .btn-primary, .v610-map-row .btn-outline { padding: 8px 4px; font-size: .88rem; letter-spacing: -.03em; }
+}
+html[data-font="huge"] .v610-map-row .btn-primary, html[data-font="huge"] .v610-map-row .btn-outline { font-size: .86rem; padding: 8px 4px; }
+
+/* ── 홈 지도 크게 보기(확대): 지도 호스트를 화면 전체 고정 오버레이로 (상단바·탭바 30, 시트 60, 토스트 80 사이 55) ── */
+.v610-map-expand { position: absolute; right: 8px; bottom: 8px; z-index: 7; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: .86rem; font-weight: 800; line-height: 1; white-space: nowrap; box-shadow: 0 2px 8px rgba(16, 35, 62, .18); }
+.v610-map-expand:active { background: var(--soft-2); }
+.v610-map-expand-ic { width: 17px; height: 17px; flex: 0 0 auto; }
+.v610-map-expand-txt { flex: none; line-height: 1; }
+.v6-map-host.v610-map-full { position: fixed; inset: 0; z-index: 55; margin: 0; background: var(--bg); }
+.v6-map-host.v610-map-full .map-canvas { height: 100%; min-height: 0; max-height: none; margin: 0; border-radius: 0; }
+.v6-map-host.v610-map-full .map-zoom { top: calc(10px + var(--sat)); right: 10px; }
+.v6-map-host.v610-map-full .v610-map-expand { top: calc(10px + var(--sat)); left: 10px; right: auto; bottom: auto; }
+html.v610-map-lock, body.v610-map-lock { overflow: hidden !important; }
+
+/* ── 모바일 해상도별 칩·버튼 정렬 최적화 (320 / 360 / 390 / 412 · 글자 normal/large/huge) ── */
+/* 상단 분류 칩: 아이콘·글자를 한 축에 가운데 정렬하고 줄높이를 통일 */
+.v6-home-chips button.v64-filter-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; line-height: 1.1; text-align: center; }
+.v6-home-chips button.v64-filter-chip .v64-chip-ic { flex: 0 0 auto; }
+.v6-home-chips button.v64-filter-chip .v64-chip-label { flex: none; line-height: 1.1; }
+@media (max-width: 380px) {
+  .v6-home-chips button.v64-filter-chip { flex-direction: column; gap: 3px; min-height: 54px; padding: 5px 2px; }
+  .v6-home-chips button.v64-filter-chip .v64-chip-label { line-height: 1.05; }
+}
+@media (max-width: 359px) {
+  .v6-home-chips button.v64-filter-chip { min-height: 50px; padding: 4px 1px; font-size: .74rem; }
+  .v6-home-chips button.v64-filter-chip .v64-chip-ic { width: 13px; height: 13px; }
+}
+html[data-font="large"] .v6-home-chips button.v64-filter-chip, html[data-font="huge"] .v6-home-chips button.v64-filter-chip { white-space: normal; }
+/* 지도/목록 세그먼트·내 위치 버튼: 아이콘과 글자를 가운데 정렬하고 한 줄 유지 */
+.v6-home-tools .seg button, .v6-shop-tools .seg button { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; line-height: 1.1; white-space: nowrap; }
+.v6-loc-btn, .v6-sort-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; line-height: 1.1; }
+.v6-loc-btn svg, .v6-sort-btn svg { flex: 0 0 auto; }
+/* 상세·공용 버튼: 아이콘 크기·간격 통일, 글자 줄높이 통일 */
+.btn-outline, .btn-primary { line-height: 1.15; }
+.btn-outline svg, .btn-primary svg { flex: 0 0 auto; }
+.btn-grid .btn-outline, .btn-row .btn-outline { gap: 7px; }
+.btn-grid .btn-outline svg, .btn-row .btn-outline svg, .btn-primary svg { width: 20px; height: 20px; }
+.btn-row.single .btn-outline, .btn-grid .btn-outline { min-width: 0; }
+html[data-font="huge"] .btn-grid .btn-outline, html[data-font="huge"] .btn-row .btn-outline { font-size: .9rem; padding: 10px 10px; }
+html[data-font="huge"] .btn-grid { grid-template-columns: 1fr 1fr; }
+
+/* ── 어르신 돌봄·지원(#senior) 목록 ── */
+.v610-senior { gap: 8px; }
+.v610-senior-region .row { min-height: 56px; }
+.v610-senior .v6-sub-title { margin: 8px 2px 0; }

@@ -83,6 +83,10 @@ def clean_text(value, limit: int | None = None) -> str:
     text = re.sub(r'<[^>]+>', ' ', text)
     text = text.replace('\xa0', ' ').replace('\u200b', '')
     text = re.sub(r'\s+', ' ', text).strip()
+    # v6-10: 원문 인코딩 깨짐 정리 — 줄머리·구분 기호로 쓰인 ' ? ' 는 '•' 로, '중?고' 는 '중·고' 로
+    # (진짜 물음표 '…란?', '…있으십니까?', '? ☞' 는 그대로 둔다)
+    text = re.sub(r'(^|\s)\?(?=\s+(?!☞))', r'\1•', text)
+    text = text.replace('중?고', '중·고')
     if limit and len(text) > limit:
         text = text[:limit].rstrip(' ,·/') + '…'
     return text

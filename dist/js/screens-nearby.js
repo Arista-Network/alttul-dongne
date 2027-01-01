@@ -450,6 +450,18 @@
       var root = h('div');
       /* V6.0: 가짜 지도 일러스트 제거 → 실제 카카오맵 미니 뷰(좌표 있을 때) 또는 위치 정보 + 외부 지도 열기 */
       var placeLike = ['parking', 'toilets', 'shops', 'facilities', 'rental', 'energy', 'gas'].indexOf(item.cat) > -1;
+      var url = info.url || item.raw.url || item.raw.website || '';
+      var hasUrl = /^https?:\/\//i.test(url);
+      var isEnergyPortal = item.cat === 'energy' && NK.v63 && NK.v63.portal('energy');
+      /* v6-10: 최상단 주요 액션 — 위치가 있는 상세(화장실·주차장·공공시설·물품대여·에너지 등)는
+         제목 바로 아래에 외부 지도(네이버 지도·카카오맵)와 원문/공식 안내를 먼저 두어 스크롤 없이 바로 누르게 한다. */
+      root.appendChild(h('div', { class: 'detail-title', text: item.name }));
+      if (placeLike && NK.v610) {
+        /* 에너지바우처는 바로 아래 포털 블록이 지역까지 걸러 주므로 일반 '원문' 버튼은 겹쳐 넣지 않는다 */
+        root.appendChild(NK.v610.mapActions(item, (hasUrl && !isEnergyPortal) ? { url: url, urlLabel: '원문 · 공식 안내' } : null));
+      }
+      /* 공식 포털을 지역 직링크로 못 여는 곳(에너지바우처)은 포털 안내·버튼을 상단으로 끌어올린다 */
+      if (isEnergyPortal) root.appendChild(NK.v63.portalBlock(ctx, NK.v63.portal('energy'), { name: item.name }));
       if (placeLike && U.validCoords(item.lat, item.lng)) {
         /* v6.1: .map-canvas 를 호스트에 겹쳐 쓰지 않고 감싸는 상자(.v6-mini-map)로 — 내부 지도가 46vh로 커져 잘리던 것과 핀 밀림 수정 */
         var mapHost = h('div', { class: 'v6-mini-map map-host-rel', attrs: { 'aria-label': item.name + ' 위치 지도' } });
@@ -459,18 +471,14 @@
           center: [Number(item.lat), Number(item.lng)], zoom: 16, items: [selfItem], selectedKey: selfItem.key,
           onPick: function () { ctx.navigate('directions', { cat: item.cat, id: item.id }); },
           onFail: function () {
-            mapHost.replaceChildren(h('div', { class: 'map-fallback' }, icon('pin'), h('span', { text: '지도를 불러오지 못했어요. 아래 길찾기로 지도 앱에서 볼 수 있어요.' })));
+            mapHost.replaceChildren(h('div', { class: 'map-fallback' }, icon('pin'), h('span', { text: '지도를 불러오지 못했어요. 위의 네이버 지도·카카오맵 버튼으로 지도 앱에서 볼 수 있어요.' })));
           }
         });
         ctx.map(minHandle);
       } else if (placeLike) {
         var nomap = h('div', { class: 'card-box v6-nomap' }, h('strong', { text: '위치' }), h('p', { text: item.address || item.district || '주소 정보 없음' }));
-        var extBtn = h('button', { type: 'button', class: 'btn-outline', text: '외부 지도에서 보기' });
-        extBtn.addEventListener('click', function () { ctx.navigate('directions', { cat: item.cat, id: item.id }); });
-        nomap.appendChild(extBtn);
         root.appendChild(nomap);
       }
-      root.appendChild(h('div', { class: 'detail-title', text: item.name }));
       var summary = data.summaryOf(item);
       if (summary) root.appendChild(h('div', { class: 'info-box', text: summary }));
       var where = [];
@@ -484,21 +492,17 @@
       }
       root.appendChild(h('div', { class: 'pad-bottom' }));
 
-      var url = info.url || item.raw.url || item.raw.website || '';
-      var isOpenScreen = ['classes', 'events', 'gov24', 'business', 'training'].indexOf(item.cat) === 0 || ['classes', 'events', 'gov24', 'business', 'training'].indexOf(item.cat) > -1;
-      if (placeLike) {
-        var go = h('button', { type: 'button', class: 'btn-primary', text: '길찾기' });
-        go.addEventListener('click', function () { ctx.navigate('directions', { cat: item.cat, id: item.id }); });
-        root.appendChild(go);
-      } else if (/^https?:\/\//i.test(url)) {
-        var apply = h('button', { type: 'button', class: 'btn-primary', text: '공식 안내 및 신청' });
-        apply.addEventListener('click', function () { ctx.navigate('external', { url: url, label: item.name }); });
-        root.appendChild(apply);
-      } else {
-        var none = h('button', { type: 'button', class: 'btn-primary', text: '공식 안내 확인 (링크 없음)', disabled: true });
-        root.appendChild(none);
+      if (!placeLike) {
+        if (hasUrl) {
+          var apply = h('button', { type: 'button', class: 'btn-primary', text: '공식 안내 및 신청' });
+          apply.addEventListener('click', function () { ctx.navigate('external', { url: url, label: item.name }); });
+          root.appendChild(apply);
+        } else {
+          var none = h('button', { type: 'button', class: 'btn-primary', text: '공식 안내 확인 (링크 없음)', disabled: true });
+          root.appendChild(none);
+        }
+        root.appendChild(h('div', { class: 'pad-bottom' }));
       }
-      root.appendChild(h('div', { class: 'pad-bottom' }));
       var entry = NK.favEntry(item);
       var saved = store.isSaved(entry);
       var phoneRaw = item.raw.phone || item.raw.tel || '';
@@ -509,7 +513,8 @@
       gridBtns.push(mkOutline(saved ? '관심 해제' : '관심 저장', false, function () { toggleFav(ctx, item, item.cat, item.id); }));
       gridBtns.push(mkOutline('공유', false, function () { app.openSheet('share', { cat: item.cat, id: item.id }); }));
       /* v6.3: 에너지바우처 사용처는 공식 포털에 지역 직링크가 없어 시설명·주소를 복사해 조회 */
-      if (item.cat === 'energy') gridBtns.push(mkOutline('시설명 복사', false, function () { copyText(item.name, '복사했어요'); }));
+      /* v6-10: 에너지바우처도 지역·가맹점명 직링크가 되므로 직링크가 없을 때만 시설명 복사를 둔다 */
+      if (item.cat === 'energy' && !(NK.v63 && NK.v63.portalDirect && NK.v63.portalDirect('energy'))) gridBtns.push(mkOutline('시설명 복사', false, function () { copyText(item.name, '복사했어요'); }));
       if (placeLike) gridBtns.push(mkOutline('주소 복사', false, function () { copyText(item.address || item.name, item.cat === 'energy' ? '복사했어요' : '주소를 복사했어요'); }));
       else if (phone) gridBtns.push(mkOutline('문의 전화', false, function () { ctx.navigate('phone', { tel: phone, name: item.name }); }));
       root.appendChild(h('div', { class: 'btn-grid' }, gridBtns));
@@ -522,9 +527,6 @@
           gasWebRow.appendChild(mkOutline('카카오에서 검색', false, function () { NK.openExternal(gs.kakao); }));
           root.appendChild(gasWebRow);
         }
-      }
-      if (item.cat === 'energy' && NK.v63 && NK.v63.portal('energy')) {
-        root.appendChild(NK.v63.portalBlock(ctx, NK.v63.portal('energy')));
       }
 
       /* 상세 섹션 */
@@ -552,7 +554,8 @@
 
       var src = '출처: ' + (info.source || '공공데이터') + (info.updated ? ' · 기준일 ' + info.updated : '');
       root.appendChild(h('p', { class: 'source-line', text: src + (info.footnote ? '\n' + info.footnote : '') }));
-      if (/^https?:\/\//i.test(url)) {
+      /* v6-10: 위치가 있는 상세는 '원문 · 공식 안내'가 이미 맨 위에 있어 아래 '원문 보기'는 중복이라 뺀다 */
+      if (hasUrl && !(placeLike && NK.v610)) {
         var srcBtn = h('button', { type: 'button', class: 'btn-outline', text: '원문 보기' });
         srcBtn.addEventListener('click', function () { ctx.navigate('external', { url: url, label: item.name + ' 원문' }); });
         root.appendChild(srcBtn);

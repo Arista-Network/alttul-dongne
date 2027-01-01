@@ -245,31 +245,32 @@
     field.value = q;
     var listBox = h('div');
     var locate = ui.row({ icon: 'settings', title: '내 위치 사용', sub: '현재 있는 동네로 찾기', onClick: function () { app.openSheet('v6locate'); } });
-    var debounceSearch = U.debounce(function () { app.replace('region', field.value.trim() ? { q: field.value.trim() } : {}); }, 250);
-    field.addEventListener('input', debounceSearch);
     root.appendChild(h('div', { class: 'search-field' }, icon('search'), field));
     /* v6.2: ‘전국’ — 어느 동네로도 좁히지 않고 전국 자료(행사·강좌·지원금·이용처 등)를 보는 선택지 */
     var nationRow = ui.row({ icon: 'stack', title: '전국', sub: '지역 제한 없이 전국 자료 보기', className: 'region-nation-row', aria: { pressed: String(store.regionLabel() === '전국') }, onClick: function () { app.openSheet('v6regionconfirm', { p: '전국', d: '' }); } });
     root.appendChild(nationRow);
     root.appendChild(locate);
     root.appendChild(listBox);
+    /* v6-10: 수도권 3곳만 먼저 보여 주고 나머지를 '다른 시·도' 안에 숨기던 구조를 없앤다 —
+       전국 17개 시·도를 차별 없이 한 목록에 동등하게(가나다순) 보여 주고, 검색은 그 목록을 걸러 낸다. */
     var all = store.PROVINCES.map(function (p) { return { key: p, full: store.fullName(p) }; });
-    var shown = all.filter(function (p) { return !q || p.full.indexOf(q) > -1 || p.key.indexOf(q) > -1; });
-    var quick = ['서울', '경기', '인천'];
-    var rows = h('div', { class: 'rows' });
-    if (!q) {
-      quick.forEach(function (p) {
-        rows.appendChild(ui.row({ icon: 'pin', title: store.fullName(p), sub: '시·군·구 고르기', onClick: function () { openProvince(ctx, p); } }));
-      });
-      rows.appendChild(ui.row({ icon: 'pin', title: '다른 시·도', sub: '전국 시·도 ' + store.PROVINCES.length + '곳', onClick: function () { ctx.navigate('regions'); } }));
-    } else if (shown.length) {
+    all.sort(function (a, b) { return a.full.localeCompare(b.full, 'ko'); });
+    var rows = h('div', { class: 'rows v610-region-list' });
+    listBox.appendChild(rows);
+    function paintRegions() {
+      var qq = field.value.replace(/\s+/g, ' ').trim();
+      var shown = all.filter(function (p) { return !qq || p.full.indexOf(qq) > -1 || p.key.indexOf(qq) > -1; });
+      rows.replaceChildren();
+      if (!shown.length) {
+        rows.appendChild(ui.state({ icon: 'search', title: '일치하는 시·도가 없어요', desc: '다른 이름으로 찾아보세요. 예: 서울, 경기, 부산, 제주' }));
+        return;
+      }
       shown.forEach(function (p) {
         rows.appendChild(ui.row({ icon: 'pin', title: p.full, sub: '시·군·구 고르기', onClick: function () { openProvince(ctx, p.key); } }));
       });
-    } else if ('전국'.indexOf(q) < 0) {
-      rows.appendChild(ui.state({ icon: 'search', title: '일치하는 시·도가 없어요', desc: '다른 이름으로 찾아보세요. 예: 서울, 경기, 부산, 전국' }));
     }
-    listBox.appendChild(rows);
+    field.addEventListener('input', paintRegions);
+    paintRegions();
     return root;
   };
   function openProvince(ctx, shortName) {
@@ -280,11 +281,13 @@
   }
   S.regions = function (ctx) {
     regionChrome(ctx, '전국 시·도');
-    var rows = h('div', { class: 'rows' });
+    /* v6-10: #regions 도 #region 과 같은 전국 17개 시·도 전체 목록(서울·인천·경기 포함)으로 호환 유지 */
+    var rows = h('div', { class: 'rows v610-region-list' });
     rows.appendChild(ui.row({ icon: 'stack', title: '전국', sub: '지역 제한 없이 전국 자료 보기', onClick: function () { app.openSheet('v6regionconfirm', { p: '전국', d: '' }); } }));
-    store.PROVINCES.forEach(function (p) {
-      if (p === '서울' || p === '인천' || p === '경기') return;
-      rows.appendChild(ui.row({ icon: 'pin', title: store.fullName(p), sub: '시·군·구 고르기', onClick: function () { ctx.navigate('district', { p: p }); } }));
+    var all = store.PROVINCES.map(function (p) { return { key: p, full: store.fullName(p) }; });
+    all.sort(function (a, b) { return a.full.localeCompare(b.full, 'ko'); });
+    all.forEach(function (p) {
+      rows.appendChild(ui.row({ icon: 'pin', title: p.full, sub: '시·군·구 고르기', onClick: function () { openProvince(ctx, p.key); } }));
     });
     return rows;
   };

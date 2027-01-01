@@ -5,6 +5,7 @@
    v4-4: 웹 V4.1 — js/screens-v41.js 추가(알림 보강·개인화 복원·제도 매뉴얼·이용처·착한가격 비교/결제수단·공공시설 예약·에너지·행사 추천).
    v4-5: Android 관심 알림 브리지(GonggongmoaBridge.syncFavorites) 호출 복구·알림 권한 상태 읽기, 비교 시트 메뉴명 한 줄 처리, privacy.html 위치·알림 문구 정리, 앱 정보 버전 4.1.
    v4-6: 외주 V4.1 시안 그대로 전수 반영 — 홈(09)·관심(10·50~52)·개인 혜택(17)·착한가격(18·44·20)·공공시설 상세(21·48)·이용처(14~16·30~32·41·43)·매뉴얼(13·42)·에너지(22)·관심 키워드(38)·변경 내역(40)·관심 업소(39)·관심 소식 설정(55)·물품 대여(54)·알림 상태 문구(01~06·24~26·33~35·47·53)·설정(03)·개인정보(06)·Android 관심 알림 스위치(36), 외부 링크 Android WebView 이동 수정(window.open→location.href).
+   v6-10: 데이터 글자 깨짐 정비(toilets·culture-directory·gov24 깨진 '?' 복원) · 지역 선택 전국 17개 시·도 동등 노출 · 내 조건/관심 소식 주제 시트 클릭마다 재팝업 버그 수정(제자리 토글) · 상세 최상단 주요 액션(네이버 지도·카카오맵·원문/공식 포털) 배치·중복 '목록으로' 제거 · 홈 지도 크게 보기(확대/닫기, 스크롤 잠금) · 모바일 해상도별 칩·버튼 정렬 최적화 · 홈 분류 칩 '전체'→'어르신' 필터(어르신 돌봄·지원 목록).
    v6-9: 주변 분류 칩 글자 … 잘림 제거(좁은 폭 ≤380px 은 아이콘 위·글자 아래 2줄 칩, 라벨 ellipsis 삭제) · 앱 업데이트 안내(data/app-version.json + js/shell-v6.js, 안드로이드 앱 전용) · 인트로 스플래시(세션당 1회) · 아웃트로 앱 종료 확인(GonggongmoaBridge.exitApp).
    v6-8: 폰 해상도별 지도 높이 최적화 — v6.css 지도 clamp(190px,32svh,300px)·작은 화면(760px 이하) 간격 압축+clamp(170px,27svh,240px)·주유소 화면 지도 -45px.
    v6-7: 데이터 JSON 캐시 차단(cache:'no-store') + toilets.json·gas-stations.json 버전 쿼리(v=20270101)로 구캐시 우회.
@@ -23,7 +24,7 @@
    4xx·5xx 오류 응답은 캐시에 넣지 않는다.
    https 배포에서만 등록된다(js/start.js 참고).
    푸시 페이로드: push-hub Worker 가 보낸 {title, body?, url?, tag?} JSON. */
-const CACHE = "dongnekok-v6-9";
+const CACHE = "dongnekok-v6-10";
 const ASSETS = [
   "./",
   "./index.html",

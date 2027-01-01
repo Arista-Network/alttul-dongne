@@ -1506,7 +1506,7 @@
       var items = r.items;
       var ms = data.mapState(items);
       function paintFoot() {
-        var pl = link || (NK.v63 && NK.v63.portal(k));
+        var pl = link ? Object.assign({ sub: k }, link) : (NK.v63 && NK.v63.portal(k));
         if (!pl) return;
         foot.replaceChildren();
         foot.appendChild(h('div', { class: 'pad-bottom' }));
@@ -1596,28 +1596,31 @@
       if (!it) return ui.state({ icon: 'pin', title: '이용처를 찾을 수 없어요', desc: '목록에서 다시 골라 보세요.', actions: [{ label: '목록으로', primary: true, onClick: function () { ctx.navigate(def.list, {}); } }] });
       ctx.chrome({ title: '이용처 상세' });
       var root = h('div');
-      root.appendChild(hero('pin', it.name, def.label));
-      root.appendChild(h('div', { class: 'v41-line', 'aria-label': '관심 장소' }, h('strong', { class: 'v41-strong', text: '관심 장소' }), useHeart(it, k)));
       var addr = it.address && it.address !== it.district ? it.address : (it.district || '');
+      var phone = U.cleanPhone(it.phone || '');
+      /* v6-10: use.links 링크에도 분류 키(sub)를 붙여야 포털 직링크에 지역 쿼리를 붙일 수 있다 */
+      var plDetail = link ? Object.assign({ sub: k }, link) : (NK.v63 && NK.v63.portal(k));
+      var directOk = Boolean(NK.v63 && NK.v63.portalDirect && NK.v63.portalDirect(k));
+      root.appendChild(hero('pin', it.name, def.label));
+      /* v6-10: 최상단 주요 액션 — 위치·주소가 있으면 외부 지도(네이버 지도·카카오맵)로 바로 찾는다.
+         (예전에는 주소 복사·주소 검색 행을 거쳐 지도까지 여러 단계를 눌러야 했다) */
+      if (NK.v610 && addr) root.appendChild(NK.v610.mapActions({ name: it.name, address: addr }));
+      root.appendChild(h('div', { class: 'v41-line', 'aria-label': '관심 장소' }, h('strong', { class: 'v41-strong', text: '관심 장소' }), useHeart(it, k)));
       root.appendChild(h('div', { class: 'card-box' },
         h('strong', { text: '주소' }), h('p', { class: 'v41-text', text: addr || '주소 정보 없음' }),
         it.phone ? h('p', { class: 'v41-text', text: '전화 ' + it.phone }) : null));
-      var phone = U.cleanPhone(it.phone || '');
-      var rows = h('div', { class: 'rows' });
-      /* v6.3: 시설명·주소를 복사해 공식 포털에 붙여 넣어 조회할 수 있게 */
-      rows.appendChild(ui.row({ icon: 'copy2', title: '시설명 복사', sub: it.name, onClick: function () { copyText(it.name, '복사했어요'); } }));
-      if (addr) rows.appendChild(ui.row({ icon: 'copy2', title: '주소 복사', sub: addr, onClick: function () { copyText(addr, '복사했어요'); } }));
-      if (addr) rows.appendChild(ui.row({ icon: 'pin', title: '주소 검색', sub: '외부 지도에서 주소로 찾기', onClick: function () { ctx.navigate('addressSearch', { name: it.name, address: addr }); } }));
-      if (phone) rows.appendChild(ui.row({ icon: 'phone', title: '전화 문의', sub: it.phone, onClick: function () { ctx.navigate('phone', { tel: phone, name: it.name }); } }));
-      root.appendChild(rows);
-      addCompanySearch(root, it.name, addr);
-      var plDetail = link || (NK.v63 && NK.v63.portal(k));
-      if (plDetail && NK.v63) root.appendChild(NK.v63.portalBlock(ctx, plDetail));
+      /* v6-10: 원문·공식 포털은 상단으로 끌어올려 스크롤 없이 바로 누르게 */
+      if (plDetail && NK.v63) root.appendChild(NK.v63.portalBlock(ctx, plDetail, { name: it.name }));
       if (!phone) root.appendChild(note('전화번호가 제공되지 않아 공식 안내에서 확인해 주세요.'));
-      var btns = h('div', { class: 'btn-row' });
-      btns.appendChild(mkBtn('목록으로', 'btn-outline', function () { ctx.navigate(def.list, {}); }));
-      if (k === 'childcare') btns.appendChild(mkBtn('지도', 'btn-outline', function () { ctx.navigate(def.map, {}); }));
-      root.appendChild(btns);
+      var rows = h('div', { class: 'rows' });
+      if (phone) rows.appendChild(ui.row({ icon: 'phone', title: '전화 문의', sub: it.phone, onClick: function () { ctx.navigate('phone', { tel: phone, name: it.name }); } }));
+      /* v6-10: '주소 검색' 행은 위 지도 버튼으로 대체 — 주소 복사만 하단 보조로 남긴다 */
+      if (addr) rows.appendChild(ui.row({ icon: 'copy2', title: '주소 복사', sub: addr, onClick: function () { copyText(addr, '복사했어요'); } }));
+      /* v6-10: 시설명 복사는 공식 포털이 지역 직링크를 지원하지 않을 때만 보조 버튼으로 유지 */
+      if (plDetail && !directOk) rows.appendChild(ui.row({ icon: 'copy2', title: '시설명 복사', sub: it.name, onClick: function () { copyText(it.name, '복사했어요'); } }));
+      root.appendChild(rows);
+      /* v6-10: 상단에 < 뒤로가기가 있는데 하단에 '목록으로'를 또 두던 중복 버튼은 없앴다(지도 버튼만 유지) */
+      if (k === 'childcare') root.appendChild(h('div', { class: 'btn-row single' }, mkBtn('지도에서 보기', 'btn-outline', function () { ctx.navigate(def.map, {}); })));
       if (k !== 'childcare') root.appendChild(note('지도에서 보기는 목록 위의 지도 탭에서 확인해 주세요.'));
       root.appendChild(note('기관·매장 정보는 공개 자료 기준이에요. 방문 전 운영 시간과 가능 여부를 기관에 확인해 주세요.'));
       return root;

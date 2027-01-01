@@ -499,6 +499,29 @@ def build_parking() -> dict:
     return {'rows': out, 'source': 'https://www.data.go.kr/data/15012896/standard.do'}
 
 
+# v6-10: 공공데이터 원문의 깨진 글자 복원 (2027-01-02)
+#  · '?교천 …' → 아산시청 공중화장실 현황(공식 명칭) 확인값
+#  · '해돋이공원(더\ufffd\ufffd 앞)' → 연수구청 공중화장실 목록 '해돋이공원(동산, 더샵 앞)'
+#  · 나머지 이름·주소·관리기관의 ' ? ' 구분자는 원문 인코딩 깨짐이라 ' · ' 로 정리
+TOILET_NAME_FIX = {
+    '?교천 (봉강천) 체육공원': '곡교천 (봉강천) 체육공원',
+    '?교천 야구장': '곡교천시민체육공원',
+    '해돋이공원(더\ufffd\ufffd 앞)': '해돋이공원(동산, 더샵 앞)',
+}
+TOILET_TEXT_FIX = {
+    '전라남도 장성군 용?리 산161': '전라남도 장성군 용곡리 산161',
+    '??대건빌딩': '대건빌딩',
+}
+
+
+def clean_toilet_text(value: str, is_name: bool = False) -> str:
+    text = TOILET_NAME_FIX.get(value, value) if is_name else TOILET_TEXT_FIX.get(value, value)
+    text = text.replace('\ufffd', '')
+    if '?' in text:
+        text = re.sub(r'\s*\?\s*', ' · ' if is_name else ' ', text).strip(' ·')
+    return text
+
+
 def build_toilets() -> dict:
     pk = '15012892'
     _, rows = fetch_standard(pk)
@@ -509,8 +532,8 @@ def build_toilets() -> dict:
     ), pk)
     out = []
     for row in rows:
-        name = text(row.get('TOILET_NM'))
-        address = text(row.get('RDNMADR')) or text(row.get('LNMADR'))
+        name = clean_toilet_text(text(row.get('TOILET_NM')), is_name=True)
+        address = clean_toilet_text(text(row.get('RDNMADR')) or text(row.get('LNMADR')))
         if not name or not address:
             continue
         accessible = (number(row.get('MEN_HANDICAP_TOILET_BOWL_NUMBER'))
@@ -519,7 +542,7 @@ def build_toilets() -> dict:
         lat, lng = korean_point(row)
         out.append({
             'address': address, 'region': region_short(address), 'reference': text(row.get('REFERENCE_DATE')),
-            'lat': lat, 'lng': lng, 'phone': text(row.get('PHONE_NUMBER')), 'operator': text(row.get('INSTITUTION_NM')),
+            'lat': lat, 'lng': lng, 'phone': text(row.get('PHONE_NUMBER')), 'operator': clean_toilet_text(text(row.get('INSTITUTION_NM'))),
             'name': name, 'hours': text(row.get('OPEN_TIME')), 'accessible': accessible,
         })
     return {'rows': out, 'source': 'https://www.data.go.kr/data/15012892/standard.do'}

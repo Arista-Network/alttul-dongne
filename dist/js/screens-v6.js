@@ -55,11 +55,39 @@
   }
   NK.v6mapLinks = mapLinks;
 
+  /* v6-10: 상세 화면 최상단 주요 액션 — 외부 지도(네이버 지도·카카오맵)를 스크롤 없이 바로 누르게.
+     opts.url 이 있으면 원문/공식 안내 버튼을 같은 상자에 얹는다(opts.onUrl 을 주면 그 동작, 없으면 외부에서 열기). */
+  function topMapActions(item, opts) {
+    opts = opts || {};
+    var links = mapLinks(item);
+    var box = h('div', { class: 'v610-top-actions' });
+    var row = h('div', { class: 'btn-row v610-map-row', role: 'group', 'aria-label': '외부 지도에서 보기' });
+    row.appendChild(mkBtn('네이버 지도', 'btn-primary', function () { openExternal(links.naver); }, 'pin'));
+    row.appendChild(mkBtn('카카오맵', 'btn-outline', function () { openExternal(links.kakao); }, 'pin'));
+    box.appendChild(row);
+    if (opts.url) {
+      var ub = h('button', { type: 'button', class: 'btn-outline v610-orig-btn' }, icon('share'), h('span', { text: opts.urlLabel || '원문 보기' }));
+      ub.addEventListener('click', opts.onUrl || function () { openExternal(opts.url); });
+      box.appendChild(ub);
+    }
+    return box;
+  }
+  var expandedClose = null;
+  NK.v610 = {
+    mapActions: topMapActions, openExternal: openExternal, mapLinks: mapLinks,
+    /* v6-10: 홈 지도 크게 보기 상태 — 뒤로가기·화면 이동 때 app.js 가 닫을 수 있게 */
+    expanded: function () { return typeof expandedClose === 'function'; },
+    setExpanded: function (fn) { expandedClose = typeof fn === 'function' ? fn : null; },
+    closeExpanded: function () { if (typeof expandedClose === 'function') { try { expandedClose(); } catch (e) {} } expandedClose = null; }
+  };
+
   /* ══════════ 탭 1: 주변 (첫 화면) ══════════ */
   /* v6.4 (2안): 분류 필터 7개 — 4열 2줄 아이콘 필 그리드. '무료주차'는 cat='parking' + free='1' (주소 해시 파라미터도 기존과 같은 cat·free)
-     v6.5: 여덟 번째 '주유소'(cat='gas') — 4열 2줄 대칭. 오피넷 가격은 이 필터를 골라야만 내려받는다. */
+     v6.5: 여덟 번째 '주유소'(cat='gas') — 4열 2줄 대칭. 오피넷 가격은 이 필터를 골라야만 내려받는다.
+     v6-10: 첫 칸 '전체'를 빼고 '어르신' 필터로 교체(4열 2줄 8개 유지) — 어르신 돌봄·지원 사업 전용 목록(#senior)으로 간다.
+            '전체'(cat 없음)는 첫 화면 기본값으로 그대로 남고, 켜져 있는 칩을 한 번 더 누르면 전체로 돌아온다. */
   var HOME_CATS = [
-    { key: '', label: '전체', icon: 'grid' },
+    { key: 'senior', label: '어르신', icon: 'senior' },
     { key: 'parking', label: '주차장', icon: 'parking' },
     { key: 'free', label: '무료주차', icon: 'coin', cat: 'parking', free: '1' },
     { key: 'toilets', label: '화장실', icon: 'toilet' },
@@ -219,7 +247,10 @@
       var b = h('button', { type: 'button', class: 'v64-filter-chip', attrs: { 'aria-pressed': String(on) } },
         icon(c.icon, 'v64-chip-ic'), h('span', { class: 'v64-chip-label', text: c.label }));
       b.addEventListener('click', function () {
-        if (on) return;
+        /* v6-10: '어르신' 칩은 지도가 아니라 어르신 돌봄·지원 사업 목록(#senior)으로 간다 */
+        if (c.key === 'senior') { ctx.navigate('senior', {}); return; }
+        /* v6-10: '전체' 칩이 없어졌으니 켜져 있는 칩을 한 번 더 누르면 전체 보기로 돌아간다 */
+        if (on) { var back = {}; if (view === 'list') back.view = 'list'; ctx.replace('home', back); return; }
         var next = {};
         var nextCat = c.cat !== undefined ? c.cat : c.key;
         if (nextCat) next.cat = nextCat;
@@ -429,6 +460,41 @@
             onPick: function (it) { st.pinId = it.id; ctx.saveUI({ pinId: it.id }); showPinCard(cardHost, ctx, it, clearPin); }
           });
           ctx.map(mapH);
+          /* v6-10: 홈 지도 크게 보기 — 버튼을 누르면 지도가 화면 전체로 커지고 '닫기'로 돌아온다.
+             같은 지도 인스턴스를 그대로 쓰므로 핀·마커·+ − ·내 위치·지도 범위 목록이 그대로 살아 있다.
+             확대 중에는 뒤쪽 화면 스크롤을 잠그고, 카카오맵 relayout 으로 중심·줌을 유지한 채 다시 그린다. */
+          (function () {
+            var expBtn = h('button', { type: 'button', class: 'v610-map-expand', attrs: { 'aria-label': '지도 크게 보기', 'aria-pressed': 'false' } },
+              icon('expand', 'v610-map-expand-ic'), h('span', { class: 'v610-map-expand-txt', text: '확대' }));
+            mapHost.appendChild(expBtn);
+            var isExp = false;
+            function applyExp(on) {
+              if (on === isExp) return;
+              isExp = on;
+              mapHost.classList.toggle('v610-map-full', on);
+              expBtn.classList.toggle('on', on);
+              expBtn.setAttribute('aria-pressed', String(on));
+              expBtn.setAttribute('aria-label', on ? '지도 원래 크기로' : '지도 크게 보기');
+              expBtn.replaceChildren(icon(on ? 'close' : 'expand', 'v610-map-expand-ic'), h('span', { class: 'v610-map-expand-txt', text: on ? '닫기' : '확대' }));
+              document.documentElement.classList.toggle('v610-map-lock', on);
+              document.body.classList.toggle('v610-map-lock', on);
+              var center = null, level = null;
+              try { var m = mapH.getMap && mapH.getMap(); if (m) { var c = m.getCenter(); center = [c.getLat(), c.getLng()]; level = m.getLevel(); } } catch (e) {}
+              requestAnimationFrame(function () {
+                try {
+                  var m2 = mapH.getMap && mapH.getMap();
+                  if (m2) {
+                    m2.relayout();
+                    if (center && window.kakao && window.kakao.maps) m2.setCenter(new window.kakao.maps.LatLng(center[0], center[1]));
+                    if (level !== null && level !== undefined) m2.setLevel(level);
+                  }
+                } catch (e) {}
+              });
+              if (on) { if (NK.v610) NK.v610.setExpanded(function () { applyExp(false); }); }
+              else if (NK.v610) NK.v610.setExpanded(null);
+            }
+            expBtn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); applyExp(!isExp); });
+          })();
         }
       } else {
         mapHost.hidden = true;
@@ -590,40 +656,144 @@
     manual: { title: '제도 매뉴얼은 뭔가요?', who: '국민내일배움카드·문화누리카드·스포츠강좌이용권·아이돌봄서비스·에너지바우처 5개 제도', what: '제도마다 대상·혜택·신청 방법을 짧게 정리했어요', how: '제도를 골라 상세 안내를 보고, 공식 안내 링크에서 연도별 자격·기간·금액을 확인하세요' },
     business: { title: '사업자 지원은 뭔가요?', who: '중소기업·소상공인·기관 (공고별 자격 요건 확인)', what: '경영·기술·창업·수출·인력·내수·금융 분야 보조금·융자 공고', how: '공고 상세에서 신청 기간·자격·내용을 확인하고 원문 공고에서 신청하세요' }
   };
-  /* ── v6.3: 공식 포털이 지역 직링크를 지원하지 않는 4개 분류의 포털 링크(지원 프로그램 use.links와 같은 주소) ── */
+  /* ── v6.3: 공식 포털 4개 분류의 포털 링크(지원 프로그램 use.links와 같은 주소)
+     v6-10: 포털 4곳의 지역 직링크를 실제로 확인(2027-01-02)해, 쿼리가 먹는 곳은 시·도·시군구·시설명을 넘긴다.
+       · 스포츠강좌이용권 memberFacilityList.do?menuNo=8&topMenuNo=1&brtcCd=…&signguCd=…&keyword=…
+         → 페이지가 시·도/시군구/검색어를 미리 채우고 그대로 조회한다(브라우저에서 총 1건 결과 확인).
+       · 아이돌봄서비스 /front/board/center?ctpv=… → 시·도를 미리 선택하고 시군구 목록까지 채워 준다.
+         (sgg·keyWord 파라미터는 서버가 searchParam 으로 넘기기만 하고 페이지 스크립트가 쓰지 않아 적용되지 않는다.)
+       · 문화누리카드·에너지바우처는 페이지가 URL 쿼리를 무시(POST/AJAX 전용)라 직링크 불가 → 지역 선택 안내를 그대로 둔다. */
   var V63_PORTAL = {
-    culture: { url: 'https://www.mnuri.kr/useOfCard/offlineMerchants.do', label: '문화누리카드 오프라인 가맹점 검색' },
-    sports: { url: 'https://svoucher.kspo.or.kr/course/memberFacilityList.do?menuNo=8&topMenuNo=1', label: '지역별 체육시설·강좌 검색' },
-    childcare: { url: 'https://www.idolbom.go.kr/front/board/center', label: '아이돌봄서비스 지역별 센터 조회' },
-    energy: { url: 'https://www.energyv.or.kr/use/prvd_agen_list.do', label: '국민행복카드 실물카드 가맹점 검색' }
+    culture: { sub: 'culture', url: 'https://www.mnuri.kr/useOfCard/offlineMerchants.do', label: '문화누리카드 오프라인 가맹점 검색' },
+    sports: { sub: 'sports', url: 'https://svoucher.kspo.or.kr/course/memberFacilityList.do?menuNo=8&topMenuNo=1', label: '지역별 체육시설·강좌 검색' },
+    childcare: { sub: 'childcare', url: 'https://www.idolbom.go.kr/front/board/center', label: '아이돌봄서비스 지역별 센터 조회' },
+    energy: { sub: 'energy', url: 'https://www.energyv.or.kr/use/prvd_agen_list.do', label: '국민행복카드 실물카드 가맹점 검색' }
   };
   var V63_PORTAL_KEYS = ['culture', 'sports', 'childcare', 'energy'];
-  function v63GuideText() {
+  /* 스포츠강좌이용권 시·도 코드(code/selectSidoCodeJs.do 실측) — 전남·광주는 '전남광주'(12) 하나로 묶여 있다 */
+  var SPORTS_SIDO = { '서울': '11', '부산': '26', '대구': '27', '인천': '28', '광주': '12', '대전': '30', '울산': '31', '세종': '36', '경기': '41', '강원': '51', '충북': '43', '충남': '44', '전북': '52', '전남': '12', '경북': '47', '경남': '48', '제주': '50' };
+  /* 스포츠강좌이용권 시군구 코드(code/selectSigunguCodeJs.do 실측) — 우리 앱 시군구 251곳 중 248곳(인천 동구·서구·중구는 2026 개편으로 코드 불일치라 시·도까지만 연결) */
+var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강원 동해시":"51170", "강원 삼척시":"51230", "강원 속초시":"51210", "강원 양구군":"51800", "강원 양양군":"51830", "강원 영월군":"51750", "강원 원주시":"51130", "강원 인제군":"51810", "강원 정선군":"51770", "강원 철원군":"51780", "강원 춘천시":"51110", "강원 태백시":"51190", "강원 평창군":"51760", "강원 홍천군":"51720", "강원 화천군":"51790", "강원 횡성군":"51730", "경기 가평군":"41820", "경기 고양시 덕양구":"41280", "경기 고양시 일산동구":"41280", "경기 고양시 일산서구":"41280", "경기 과천시":"41290", "경기 광명시":"41210", "경기 광주시":"41610", "경기 구리시":"41310", "경기 군포시":"41410", "경기 김포시":"41570", "경기 남양주시":"41360", "경기 동두천시":"41250", "경기 부천시 소사구":"41190", "경기 부천시 오정구":"41190", "경기 부천시 원미구":"41190", "경기 성남시 분당구":"41130", "경기 성남시 수정구":"41130", "경기 성남시 중원구":"41130", "경기 수원시 권선구":"41110", "경기 수원시 영통구":"41110", "경기 수원시 장안구":"41110", "경기 수원시 팔달구":"41110", "경기 시흥시":"41390", "경기 안산시 단원구":"41270", "경기 안산시 상록구":"41270", "경기 안성시":"41550", "경기 안양시 동안구":"41170", "경기 안양시 만안구":"41170", "경기 양주시":"41630", "경기 양평군":"41830", "경기 여주시":"41670", "경기 연천군":"41800", "경기 오산시":"41370", "경기 용인시 기흥구":"41460", "경기 용인시 수지구":"41460", "경기 용인시 처인구":"41460", "경기 의왕시":"41430", "경기 의정부시":"41150", "경기 이천시":"41500", "경기 파주시":"41480", "경기 평택시":"41220", "경기 포천시":"41650", "경기 하남시":"41450", "경기 화성시":"41590", "경남 거제시":"48310", "경남 거창군":"48880", "경남 고성군":"48820", "경남 김해시":"48250", "경남 남해군":"48840", "경남 밀양시":"48270", "경남 사천시":"48240", "경남 산청군":"48860", "경남 양산시":"48330", "경남 의령군":"48720", "경남 진주시":"48170", "경남 창녕군":"48740", "경남 창원시 마산합포구":"48120", "경남 창원시 마산회원구":"48120", "경남 창원시 성산구":"48120", "경남 창원시 의창구":"48120", "경남 창원시 진해구":"48120", "경남 통영시":"48220", "경남 하동군":"48850", "경남 함안군":"48730", "경남 함양군":"48870", "경남 합천군":"48890", "경북 경산시":"47290", "경북 경주시":"47130", "경북 고령군":"47830", "경북 구미시":"47190", "경북 군위군":"27720", "경북 김천시":"47150", "경북 문경시":"47280", "경북 봉화군":"47920", "경북 상주시":"47250", "경북 성주군":"47840", "경북 안동시":"47170", "경북 영덕군":"47770", "경북 영양군":"47760", "경북 영주시":"47210", "경북 영천시":"47230", "경북 예천군":"47900", "경북 울릉군":"47940", "경북 울진군":"47930", "경북 의성군":"47730", "경북 청도군":"47820", "경북 청송군":"47750", "경북 칠곡군":"47850", "경북 포항시 남구":"47110", "경북 포항시 북구":"47110", "광주 광산구":"12330", "광주 남구":"12270", "광주 동구":"12210", "광주 북구":"12300", "광주 서구":"12240", "대구 남구":"27200", "대구 달서구":"27290", "대구 달성군":"27710", "대구 동구":"27140", "대구 북구":"27230", "대구 서구":"27170", "대구 수성구":"27260", "대구 중구":"27110", "대전 대덕구":"30230", "대전 동구":"30110", "대전 서구":"30170", "대전 유성구":"30200", "대전 중구":"30140", "부산 강서구":"26440", "부산 금정구":"26410", "부산 기장군":"26710", "부산 남구":"26290", "부산 동구":"26170", "부산 동래구":"26260", "부산 부산진구":"26230", "부산 북구":"26320", "부산 사상구":"26530", "부산 사하구":"26380", "부산 서구":"26140", "부산 수영구":"26500", "부산 연제구":"26470", "부산 영도구":"26200", "부산 중구":"26110", "부산 해운대구":"26350", "서울 강남구":"11680", "서울 강동구":"11740", "서울 강북구":"11305", "서울 강서구":"11500", "서울 관악구":"11620", "서울 광진구":"11215", "서울 구로구":"11530", "서울 금천구":"11545", "서울 노원구":"11350", "서울 도봉구":"11320", "서울 동대문구":"11230", "서울 동작구":"11590", "서울 마포구":"11440", "서울 서대문구":"11410", "서울 서초구":"11650", "서울 성동구":"11200", "서울 성북구":"11290", "서울 송파구":"11710", "서울 양천구":"11470", "서울 영등포구":"11560", "서울 용산구":"11170", "서울 은평구":"11380", "서울 종로구":"11110", "서울 중구":"11140", "서울 중랑구":"11260", "세종 세종시":"36110", "울산 남구":"31140", "울산 동구":"31170", "울산 북구":"31200", "울산 울주군":"31710", "울산 중구":"31110", "인천 강화군":"28710", "인천 계양구":"28245", "인천 남구":"28170", "인천 남동구":"28200", "인천 부평구":"28237", "인천 연수구":"28185", "인천 옹진군":"28720", "전남 강진군":"12780", "전남 고흥군":"12740", "전남 곡성군":"12720", "전남 광양시":"12190", "전남 구례군":"12730", "전남 나주시":"12170", "전남 담양군":"12710", "전남 목포시":"12110", "전남 무안군":"12810", "전남 보성군":"12750", "전남 순천시":"12150", "전남 신안군":"12870", "전남 여수시":"12130", "전남 영광군":"12830", "전남 영암군":"12800", "전남 완도군":"12850", "전남 장성군":"12840", "전남 장흥군":"12770", "전남 진도군":"12860", "전남 함평군":"12820", "전남 해남군":"12790", "전남 화순군":"12760", "전북 고창군":"52790", "전북 군산시":"52130", "전북 김제시":"52210", "전북 남원시":"52190", "전북 무주군":"52730", "전북 부안군":"52800", "전북 순창군":"52770", "전북 완주군":"52710", "전북 익산시":"52140", "전북 임실군":"52750", "전북 장수군":"52740", "전북 전주시 덕진구":"52110", "전북 전주시 완산구":"52110", "전북 정읍시":"52180", "전북 진안군":"52720", "제주 서귀포시":"50130", "제주 제주시":"50110", "충남 계룡시":"44250", "충남 공주시":"44150", "충남 금산군":"44710", "충남 논산시":"44230", "충남 당진시":"44270", "충남 보령시":"44180", "충남 부여군":"44760", "충남 서산시":"44210", "충남 서천군":"44770", "충남 아산시":"44200", "충남 예산군":"44810", "충남 천안시 동남구":"44130", "충남 천안시 서북구":"44130", "충남 청양군":"44790", "충남 태안군":"44825", "충남 홍성군":"44800", "충북 괴산군":"43760", "충북 단양군":"43800", "충북 보은군":"43720", "충북 영동군":"43740", "충북 옥천군":"43730", "충북 음성군":"43770", "충북 제천시":"43150", "충북 증평군":"43745", "충북 진천군":"43750", "충북 청원군":"43110", "충북 청주시 상당구":"43110", "충북 청주시 흥덕구":"43110", "충북 충주시":"43130" };
+  /* 아이돌봄서비스 지역별 센터 조회의 광역(시·도) 코드 — 그 페이지 안 wideCenters 실측값. 전남·광주는 C0505 하나 */
+  var IDOL_CTPV = { '서울': 'C0491', '부산': 'C0492', '대구': 'C0493', '인천': 'C0494', '광주': 'C0505', '대전': 'C0496', '울산': 'C0497', '세종': 'C0560', '경기': 'C0498', '강원': 'C0500', '충북': 'C0501', '충남': 'C0502', '전북': 'C0503', '전남': 'C0505', '경북': 'C0506', '경남': 'C0490', '제주': 'C0504' };
+
+  function portalSubOf(link) { return (link && link.sub) || ''; }
+  function sportsSggCode() {
+    var r = store.region, d = store.district || '';
+    if (!r || !d || store.isNationwide) return '';
+    return SPORTS_SGG[r + ' ' + d] || '';
+  }
+  /* 포털 주소에 우리 지역(시·도·시군구·시설명)을 쿼리로 붙인다 — 지원하지 않는 포털은 원래 주소 그대로 */
+  function v63PortalUrl(link, name) {
+    var sub = portalSubOf(link);
+    var url = link && link.url ? link.url : '';
+    if (sub === 'sports') {
+      var sd = SPORTS_SIDO[store.region];
+      if (!sd || store.isNationwide) return url;
+      var parts = ['menuNo=8', 'topMenuNo=1', 'brtcCd=' + sd];
+      var sg = sportsSggCode();
+      if (sg) parts.push('signguCd=' + sg);
+      if (name) parts.push('keyword=' + encodeURIComponent(String(name).replace(/\s+/g, ' ').trim()));
+      return 'https://svoucher.kspo.or.kr/course/memberFacilityList.do?' + parts.join('&');
+    }
+    if (sub === 'childcare') {
+      var cc = IDOL_CTPV[store.region];
+      if (!cc || store.isNationwide) return url;
+      return 'https://www.idolbom.go.kr/front/board/center?ctpv=' + cc;
+    }
+    /* 에너지바우처: 시·도/시군구 코드 파라미터(searchSigu·searchSigngu)는 서버가 무시하지만,
+       상세주소 칸(searchAreaDetail)은 주소 글자로 걸러 준다(예: '군포시' → 203건, '경기도' → 23,116건 확인).
+       가맹점명(searchKeyword)도 서버가 걸러 준다(예: '산본주유소'). */
+    if (sub === 'energy') {
+      /* 상세(시설명이 있을 때)는 가맹점명으로만 찾는다 — 자료가 시·도 단위 표본이라
+         내 지역과 시설 실제 소재지가 다를 수 있어 지역까지 걸면 0건이 될 수 있다.
+         목록 화면(시설명 없음)은 내 지역 가맹점으로 걸러 준다. */
+      if (name) return url + '?searchKeyword=' + encodeURIComponent(String(name).replace(/\s+/g, ' ').trim());
+      var qs = [];
+      if (!store.isNationwide) {
+        var ed = (store.district || '').split(' ')[0];
+        var ea = ed || (store.region ? store.fullName(store.region) : '');
+        if (ea) qs.push('searchAreaDetail=' + encodeURIComponent(ea));
+      }
+      if (!qs.length) return url;
+      return url + '?' + qs.join('&');
+    }
+    return url;
+  }
+  /* 지역 파라미터를 붙일 수 있는(직링크가 되는) 포털인지 — 시설명 복사 같은 대체 버튼을 둘지 결정할 때도 쓴다 */
+  function v63PortalDirect(sub) {
+    if (sub === 'sports') return Boolean(SPORTS_SIDO[store.region] && !store.isNationwide);
+    if (sub === 'childcare') return Boolean(IDOL_CTPV[store.region] && !store.isNationwide);
+    if (sub === 'energy') return Boolean(!store.isNationwide && (store.district || store.region));
+    return false;
+  }
+  function v63GuideText(sub) {
     var region = store.region, dist = store.district;
     if (store.isNationwide || (!region && !dist)) return '이동 후 원하는 시/도·시군구를 선택해 조회해 주세요.';
+    if (sub === 'sports' && SPORTS_SIDO[region]) return dist && sportsSggCode() ? '공식 포털을 열면 [' + region + ' → ' + dist + ']가 선택된 시설 목록이 바로 나와요.' : '공식 포털을 열면 [' + region + ']가 선택돼 있어요. 시군구를 고르면 시설 목록이 나와요.';
+    if (sub === 'childcare' && IDOL_CTPV[region]) return '공식 포털을 열면 [' + region + ']가 선택돼 있어요. ' + (dist ? dist + '를 고르면 지역 센터가 나와요.' : '시군구를 고르면 지역 센터가 나와요.');
+    if (sub === 'energy' && !store.isNationwide) return '공식 포털을 열면 [' + (dist ? region + ' → ' + dist : region) + '] 가맹점만 걸러서 바로 보여 줘요.';
     if (dist) return '공식 포털은 지역 직링크를 지원하지 않아요. 이동 후 [' + region + ' → ' + dist + ']를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!';
     return '공식 포털은 지역 직링크를 지원하지 않아요. 이동 후 [' + region + ']에서 시군구를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!';
   }
-  function v63GuideBox() {
+  function v63GuideBox(sub, name) {
     var region = store.region, dist = store.district;
     var box = h('div', { class: 'v63-guide', role: 'note' });
     if (store.isNationwide || (!region && !dist)) {
       box.appendChild(h('p', { text: '이동 후 원하는 시/도·시군구를 선택해 조회해 주세요.' }));
-    } else {
-      box.appendChild(h('strong', { text: '공식 포털은 지역 직링크를 지원하지 않아요.' }));
-      var p = h('p');
-      p.appendChild(document.createTextNode('이동 후 '));
-      p.appendChild(h('b', { text: dist ? (region + ' → ' + dist) : region }));
-      p.appendChild(document.createTextNode(dist ? '를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!' : '에서 시군구를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!'));
-      box.appendChild(p);
+      return box;
     }
+    if (sub === 'sports' && SPORTS_SIDO[region]) {
+      var sgOk = Boolean(dist && sportsSggCode());
+      box.appendChild(h('strong', { text: '공식 포털이 지역을 미리 골라 열려요.' }));
+      var ps = h('p');
+      ps.appendChild(document.createTextNode('열면 '));
+      ps.appendChild(h('b', { text: sgOk ? (region + ' → ' + dist) : region }));
+      ps.appendChild(document.createTextNode(sgOk ? '가 선택된 시설 목록이 바로 나와요.' : '가 선택돼 있어요. 시군구를 고르면 시설 목록이 나와요.'));
+      box.appendChild(ps);
+      return box;
+    }
+    if (sub === 'childcare' && IDOL_CTPV[region]) {
+      box.appendChild(h('strong', { text: '공식 포털이 시·도를 미리 골라 열려요.' }));
+      var pc = h('p');
+      pc.appendChild(document.createTextNode('열면 '));
+      pc.appendChild(h('b', { text: region }));
+      pc.appendChild(document.createTextNode('가 선택돼 있고 시군구 목록이 열려 있어요. ' + (dist ? '[' + dist + ']를 고르면 지역 센터가 나와요.' : '시군구를 고르면 지역 센터가 나와요.')));
+      box.appendChild(pc);
+      return box;
+    }
+    if (sub === 'energy') {
+      if (name) {
+        box.appendChild(h('strong', { text: '공식 포털에서 가맹점명으로 바로 찾아 줘요.' }));
+        var pn = h('p');
+        pn.appendChild(document.createTextNode('열면 '));
+        pn.appendChild(h('b', { text: name }));
+        pn.appendChild(document.createTextNode(' 이(가) 검색어에 채워져 있어요.'));
+        box.appendChild(pn);
+        return box;
+      }
+      box.appendChild(h('strong', { text: '공식 포털이 지역으로 미리 걸러 열려요.' }));
+      var pe = h('p');
+      pe.appendChild(document.createTextNode('열면 '));
+      pe.appendChild(h('b', { text: dist ? (region + ' → ' + dist) : region }));
+      pe.appendChild(document.createTextNode(' 가맹점만 걸러서 바로 보여 줘요.'));
+      box.appendChild(pe);
+      return box;
+    }
+    box.appendChild(h('strong', { text: '공식 포털은 지역 직링크를 지원하지 않아요.' }));
+    var p = h('p');
+    p.appendChild(document.createTextNode('이동 후 '));
+    p.appendChild(h('b', { text: dist ? (region + ' → ' + dist) : region }));
+    p.appendChild(document.createTextNode(dist ? '를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!' : '에서 시군구를 선택하고 복사한 시설명을 붙여 넣어 조회하시면 빨라요!'));
+    box.appendChild(p);
     return box;
   }
-  function v63PortalBlock(ctx, link) {
+  function v63PortalBlock(ctx, link, opts) {
+    var sub = portalSubOf(link);
     var box = h('div', { class: 'v63-portal' });
-    box.appendChild(v63GuideBox());
+    box.appendChild(v63GuideBox(sub, opts && opts.name));
     var b = h('button', { type: 'button', class: 'btn-primary v63-portal-btn' }, h('span', { text: '공식 신청·조회 포털 ↗' }));
-    b.addEventListener('click', function () { ctx.navigate('external', { url: link.url, label: link.label || '공식 신청·조회 포털' }); });
+    b.addEventListener('click', function () { ctx.navigate('external', { url: v63PortalUrl(link, opts && opts.name), label: link.label || '공식 신청·조회 포털' }); });
     box.appendChild(b);
     if (link.label) box.appendChild(h('p', { class: 'v63-portal-link', text: link.label }));
     return box;
@@ -658,6 +828,8 @@
   NK.v63 = {
     keys: V63_PORTAL_KEYS,
     portal: function (sub) { return V63_PORTAL[sub] || null; },
+    portalUrl: v63PortalUrl,
+    portalDirect: v63PortalDirect,
     guideText: v63GuideText,
     portalBlock: v63PortalBlock,
     copyBtn: v63CopyBtn,
@@ -1012,6 +1184,67 @@
   }
   S.benefits = function (ctx) { return benefitsView(ctx); };
 
+  /* ══════════ v6-10: 어르신 돌봄·지원 (홈 '어르신' 칩 전용 목록) ══════════
+     지원금(gov24) 데이터에서 어르신 관련 사업만 골라 보여 준다.
+     매칭 기준: 사업명·요약·지원대상에 '노인·어르신·장기요양·치매·경로당·노인일자리·노인맞춤돌봄' 중 하나가 들어간 사업.
+     데이터 범위는 지원금 목록과 같다 — 전국 공통(중앙부처) + 선택 지역(시·도) 지자체 혜택. */
+  var SENIOR_RE = /노인|어르신|장기요양|치매|경로당|노인일자리|노인맞춤돌봄/;
+  function isSeniorBenefit(it) {
+    var r = it.raw || {};
+    return SENIOR_RE.test([it.name, r.summary, r.target].filter(Boolean).join(' '));
+  }
+  S.senior = function (ctx) {
+    ctx.chrome({ title: '어르신 돌봄·지원', back: true, showRegion: false });
+    var root = h('div', { class: 'v6-benefits v610-senior' });
+    root.appendChild(ui.guide('어르신(노인)을 위한 돌봄·요양·치매·일자리·복지 사업을 모았어요. 사업명·요약·지원대상에 노인·어르신·장기요양·치매·경로당·노인일자리·노인맞춤돌봄이 들어간 사업이 대상이에요.'));
+    var regionRow = ui.row({ icon: 'pin', title: store.regionLabel(), sub: '지역 변경', onClick: function () { ctx.navigate('region', {}); } });
+    root.appendChild(h('div', { class: 'rows v610-senior-region' }, regionRow));
+    var status = h('p', { class: 'note', text: '불러오는 중…' });
+    var list = h('div', { class: 'rows v6-benefit-list v610-senior-list' });
+    root.appendChild(status); root.appendChild(list);
+    return data.scoped('gov24', {}).then(function (res) {
+      if (!ctx.isCurrent()) return root;
+      var items = res.items.filter(function (it) {
+        if (it.raw.status === 'close') return false;
+        if (/시연\s*테스트|테스트\s*\(운영\)/.test(String(it.name || ''))) return false;
+        return isSeniorBenefit(it);
+      });
+      items.sort(function (a, b) {
+        var da = U.dday(a.raw.endDate), db = U.dday(b.raw.endDate);
+        return (da === null ? 9999 : da) - (db === null ? 9999 : db);
+      });
+      var central = items.filter(function (it) { return !it.region; });
+      var local = items.filter(function (it) { return Boolean(it.region); });
+      status.textContent = store.regionLabel() + ' · 어르신 지원 ' + items.length + '건 (전국 공통 ' + central.length + '건' + (local.length ? ' · 지역 ' + local.length + '건' : '') + ')';
+      if (!items.length) {
+        list.appendChild(pageState('heart', '어르신 관련 사업이 없어요', store.regionLabel() + ' 기준으로 찾은 사업이 없어요. 다른 지역을 골라 보거나 혜택 탭의 지원금에서 확인해 보세요.', [
+          { label: '지역 변경', primary: true, onClick: function () { ctx.navigate('region'); } },
+          { label: '지원금 전체 보기', onClick: function () { ctx.navigate('benefits', { sub: 'gov24' }); } }
+        ]));
+        return root;
+      }
+      if (central.length) {
+        list.appendChild(h('h3', { class: 'v6-sub-title', text: '전국 공통 · 중앙부처 (' + central.length + ')' }));
+        var cHost = h('div'); list.appendChild(cHost);
+        pagerList(cHost, central, function (it) {
+          return ui.row({ icon: 'tag', title: it.name, sub: [data.gov24Deadline(it.raw), it.raw.org].filter(Boolean).join(' · '), onClick: function () { ctx.navigate('benefit', { cat: 'gov24', id: it.id }); } });
+        }, { initial: 10, step: 20, limit: 80, unit: '건' }, ctx, 'pgSeniorCentral');
+      }
+      if (local.length) {
+        list.appendChild(h('h3', { class: 'v6-sub-title', text: store.regionLabel() + ' 지자체 (' + local.length + ')' }));
+        var lHost = h('div'); list.appendChild(lHost);
+        pagerList(lHost, local, function (it) {
+          return ui.row({ icon: 'tag', title: it.name, sub: [data.gov24Deadline(it.raw), it.raw.org].filter(Boolean).join(' · '), onClick: function () { ctx.navigate('benefit', { cat: 'gov24', id: it.id }); } });
+        }, { initial: 10, step: 20, limit: 80, unit: '건' }, ctx, 'pgSeniorLocal');
+      }
+      list.appendChild(note('자세한 자격·신청 기간은 사업을 눌러 확인하고, 최종 안내는 담당 기관에 확인해 주세요.'));
+      return root;
+    }).catch(function () {
+      if (ctx.isCurrent()) list.replaceChildren(pageState('warning', '불러오지 못했어요', '연결을 확인하고 다시 시도해 주세요.', [{ label: '다시 시도', primary: true, onClick: function () { app.refresh(); } }]));
+      return root;
+    });
+  };
+
   /* ══════════ 탭 3: 관심 ══════════ */
   function favKindLabel(f) {
     if (f.source === 'shops') return '업소';
@@ -1136,87 +1369,115 @@
   S.fav = function (ctx) { return favView(ctx); };
   S.favplace = S.fav; S.places = S.fav; S.favnews = S.fav; S.favsupport = S.fav; S.favShop = S.fav; S.favshops = S.fav; S.directoryFav = S.fav;
 
-  /* ── 내 조건 시트 ── */
+  /* ── 내 조건 시트 ──
+     v6-10: 칩을 누를 때마다 ui.openSheet 로 시트를 통째로 다시 열던 버그 수정 —
+     시트는 처음 한 번만 열고, 이후 클릭은 그 자리에서 aria-pressed·'✓' 글자만 바꾼다(스크롤·포커스 유지). */
   SHEETS.v6conditions = function (params, api) {
     var cur = store.readConditions();
     var draft = { band: cur.band, tags: cur.tags.slice() };
-    function paint() {
-      ui.openSheet({
-        title: '내 조건',
-        build: function (body) {
-          body.appendChild(note('나이대와 해당하는 상황만 골라 주세요. 고른 조건은 지원금 목록에서 ‘내 조건에 맞는 혜택만’으로 쓸 수 있어요.'));
-          body.appendChild(h('h3', { class: 'sec-title', text: '나이대' }));
-          var ageWrap = h('div', { class: 'chips-wrap tag-chips' });
-          store.COND_BANDS.forEach(function (b) {
-            var btn = h('button', { type: 'button', text: b[1], attrs: { 'aria-pressed': String(draft.band === b[0]) } });
-            btn.addEventListener('click', function () { draft.band = draft.band === b[0] ? null : b[0]; paint(); });
-            ageWrap.appendChild(btn);
-          });
-          body.appendChild(ageWrap);
-          store.COND_GROUP_LABEL.forEach(function (g) {
-            body.appendChild(h('h3', { class: 'sec-title', text: g }));
-            var wrap = h('div', { class: 'chips-wrap tag-chips' });
-            store.COND_TAGS.filter(function (t) { return t.group === g; }).forEach(function (t) {
-              var on = draft.tags.indexOf(t.key) > -1;
-              var btn = h('button', { type: 'button', text: (on ? '✓ ' : '') + t.label, attrs: { 'aria-pressed': String(on) } });
-              btn.addEventListener('click', function () {
-                var i = draft.tags.indexOf(t.key);
-                if (i > -1) draft.tags.splice(i, 1); else draft.tags.push(t.key);
-                paint();
-              });
-              wrap.appendChild(btn);
-            });
-            body.appendChild(wrap);
-          });
-          body.appendChild(h('div', { class: 'pad-bottom' }));
-          var row = h('div', { class: 'btn-row' });
-          row.appendChild(mkBtn('초기화', 'btn-outline', function () { draft = { band: null, tags: [] }; paint(); }));
-          row.appendChild(mkBtn('저장', 'btn-primary', function () {
-            store.saveConditions({ band: draft.band, tags: draft.tags });
-            if (NK.alerts && NK.alerts.ensure) NK.alerts.ensure(true).catch(function () {});
-            api.close();
-            ui.toast('내 조건을 저장했어요');
-            app.refresh();
-          }));
-          body.appendChild(row);
-        }
+    var bandEls = {}, tagEls = {};
+    function sync() {
+      store.COND_BANDS.forEach(function (b) {
+        var btn = bandEls[b[0]];
+        if (btn) btn.setAttribute('aria-pressed', String(draft.band === b[0]));
       });
-      ui._sheetName = 'v6conditions';
+      store.COND_TAGS.forEach(function (t) {
+        var btn = tagEls[t.key];
+        if (!btn) return;
+        var on = draft.tags.indexOf(t.key) > -1;
+        btn.setAttribute('aria-pressed', String(on));
+        btn.textContent = (on ? '✓ ' : '') + t.label;
+      });
     }
-    paint();
+    ui.openSheet({
+      title: '내 조건',
+      build: function (body) {
+        body.appendChild(note('나이대와 해당하는 상황만 골라 주세요. 고른 조건은 지원금 목록에서 ‘내 조건에 맞는 혜택만’으로 쓸 수 있어요.'));
+        body.appendChild(h('h3', { class: 'sec-title', text: '나이대' }));
+        var ageWrap = h('div', { class: 'chips-wrap tag-chips' });
+        store.COND_BANDS.forEach(function (b) {
+          var btn = h('button', { type: 'button', text: b[1], attrs: { 'aria-pressed': String(draft.band === b[0]) } });
+          btn.addEventListener('click', function () { draft.band = draft.band === b[0] ? null : b[0]; sync(); });
+          bandEls[b[0]] = btn;
+          ageWrap.appendChild(btn);
+        });
+        body.appendChild(ageWrap);
+        store.COND_GROUP_LABEL.forEach(function (g) {
+          body.appendChild(h('h3', { class: 'sec-title', text: g }));
+          var wrap = h('div', { class: 'chips-wrap tag-chips' });
+          store.COND_TAGS.filter(function (t) { return t.group === g; }).forEach(function (t) {
+            var on = draft.tags.indexOf(t.key) > -1;
+            var btn = h('button', { type: 'button', text: (on ? '✓ ' : '') + t.label, attrs: { 'aria-pressed': String(on) } });
+            btn.addEventListener('click', function () {
+              var i = draft.tags.indexOf(t.key);
+              if (i > -1) draft.tags.splice(i, 1); else draft.tags.push(t.key);
+              sync();
+            });
+            tagEls[t.key] = btn;
+            wrap.appendChild(btn);
+          });
+          body.appendChild(wrap);
+        });
+        body.appendChild(h('div', { class: 'pad-bottom' }));
+        var row = h('div', { class: 'btn-row' });
+        row.appendChild(mkBtn('초기화', 'btn-outline', function () { draft = { band: null, tags: [] }; sync(); }));
+        row.appendChild(mkBtn('저장', 'btn-primary', function () {
+          store.saveConditions({ band: draft.band, tags: draft.tags });
+          if (NK.alerts && NK.alerts.ensure) NK.alerts.ensure(true).catch(function () {});
+          api.close();
+          ui.toast('내 조건을 저장했어요');
+          app.refresh();
+        }));
+        body.appendChild(row);
+      }
+    });
+    ui._sheetName = 'v6conditions';
   };
 
-  /* ── 관심 소식 주제 시트 (토글 즉시 저장) ── */
+  /* ── 관심 소식 주제 시트 (토글 즉시 저장) ──
+     v6-10: 체크행을 누를 때마다 시트를 다시 열던 버그 수정 — 행의 aria-pressed·체크 표시만 제자리에서 바꾼다. */
   SHEETS.v6topics = function (params, api) {
-    function paint() {
-      var cur = store.readNews();
-      var topics = cur.topics.slice();
-      ui.openSheet({
-        title: '관심 소식 주제',
-        build: function (body) {
-          body.appendChild(note('혜택 탭의 행사·강좌·지원사업과 관심 소식에 보여 줄 주제를 골라요. 누르면 바로 저장돼요.'));
-          store.NEWS_TOPICS.forEach(function (t) {
-            var on = topics.indexOf(t) > -1;
-            var r = ui.checkRow({
-              icon: t === 'events' || t === 'classes' ? 'calendar' : (t === 'support' ? 'tag' : 'pin'),
-              title: data.topicLabel(t), checked: on,
-              onClick: function () {
-                var i = topics.indexOf(t);
-                if (i > -1) topics.splice(i, 1); else topics.push(t);
-                var order = store.NEWS_TOPICS.filter(function (x) { return topics.indexOf(x) > -1; });
-                store.saveNews({ topics: topics.slice(), order: order, show: true });
-                paint();
-              }
-            });
-            body.appendChild(r);
-          });
-          body.appendChild(h('div', { class: 'pad-bottom' }));
-          body.appendChild(mkBtn('닫기', 'btn-outline', function () { api.close(); app.refresh(); }));
+    var cur = store.readNews();
+    var topics = cur.topics.slice();
+    var rowEls = {};
+    function syncTopics() {
+      store.NEWS_TOPICS.forEach(function (t) {
+        var r = rowEls[t];
+        if (!r) return;
+        var on = topics.indexOf(t) > -1;
+        r.setAttribute('aria-pressed', String(on));
+        var mark = r.querySelector('.checkmark');
+        if (mark) {
+          mark.classList.toggle('yes', on);
+          if (on) mark.replaceChildren(icon('check')); else mark.replaceChildren();
         }
       });
-      ui._sheetName = 'v6topics';
     }
-    paint();
+    ui.openSheet({
+      title: '관심 소식 주제',
+      build: function (body) {
+        body.appendChild(note('혜택 탭의 행사·강좌·지원사업과 관심 소식에 보여 줄 주제를 골라요. 누르면 바로 저장돼요.'));
+        store.NEWS_TOPICS.forEach(function (t) {
+          var on = topics.indexOf(t) > -1;
+          var r = ui.checkRow({
+            icon: t === 'events' || t === 'classes' ? 'calendar' : (t === 'support' ? 'tag' : 'pin'),
+            title: data.topicLabel(t), checked: on,
+            onClick: function () {
+              var i = topics.indexOf(t);
+              if (i > -1) topics.splice(i, 1); else topics.push(t);
+              var order = store.NEWS_TOPICS.filter(function (x) { return topics.indexOf(x) > -1; });
+              store.saveNews({ topics: topics.slice(), order: order, show: true });
+              syncTopics();
+            }
+          });
+          rowEls[t] = r;
+          body.appendChild(r);
+        });
+        body.appendChild(h('div', { class: 'pad-bottom' }));
+        body.appendChild(mkBtn('닫기', 'btn-outline', function () { api.close(); app.refresh(); }));
+      }
+    });
+    ui._sheetName = 'v6topics';
   };
 
   /* ── 혜택 변경 내역 시트 (옛 #benefitalerts 진입용) ── */
@@ -1527,10 +1788,9 @@
         if (pay.labels.length) card.appendChild(h('div', { class: 'v41-pill-line' }, h('span', { class: 'pay-pill', text: pay.labels.slice(0, 2).join(' · ') })));
         card.appendChild(h('p', { class: 'v41-sub', text: [item.raw.category, item.address].filter(Boolean).join(' · ') }));
         root.appendChild(card);
-
-        var btns = h('div', { class: 'btn-row' });
-        if (hasCoords) btns.appendChild(mkBtn('길찾기', 'btn-primary', function () { ctx.navigate('directions', { cat: 'shops', id: item.id }); }, 'pin'));
-        else if (item.address) btns.appendChild(mkBtn('외부 지도에서 보기', 'btn-primary', function () { ctx.navigate('directions', { cat: 'shops', id: item.id }); }, 'pin'));
+        /* v6-10: 최상단 주요 액션 — 네이버 지도·카카오맵으로 바로(좌표 있으면 위치, 없으면 주소 검색) */
+        if (NK.v610 && (hasCoords || item.address)) root.appendChild(NK.v610.mapActions(item));
+        var btns = h('div', { class: 'btn-row single' });
         var inC = store.readComparePairs().some(function (x) { return x.shopId === String(item.id); });
         btns.appendChild(mkBtn(inC ? '비교 해제' : '비교 담기', inC ? 'btn-primary' : 'btn-outline', function () {
           if (inC) { store.removeCompareShop(item.id); ui.toast('비교에서 뺐어요 (' + store.readComparePairs().length + '/2)'); app.refresh(); return; }
@@ -1610,9 +1870,9 @@
       card.appendChild(priceBox);
       card.appendChild(h('p', { class: 'v41-sub', text: [raw.brand, raw.self ? '셀프' : '일반', '1L당 가격 · 기준일 ' + (gm.as_of || '-')].filter(Boolean).join(' · ') }));
       root.appendChild(card);
-
-      var btns = h('div', { class: 'btn-row' });
-      btns.appendChild(mkBtn('길찾기', 'btn-primary', function () { ctx.navigate('directions', { cat: 'gas', id: item.id }); }, 'pin'));
+      /* v6-10: 최상단 주요 액션 — 네이버 지도·카카오맵으로 바로 (예전 길찾기 버튼 대체) */
+      if (NK.v610) root.appendChild(NK.v610.mapActions(item));
+      var btns = h('div', { class: 'btn-row single' });
       btns.appendChild(mkBtn('주소 복사', 'btn-outline', function () { copyText(item.address, '주소를 복사했어요'); }));
       root.appendChild(btns);
       var entry = NK.favEntry(item);
@@ -1716,7 +1976,7 @@
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.9', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.10', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1724,11 +1984,11 @@
   };
 
   S.about = function (ctx) {
-    var ver = '6.9';
+    var ver = '6.10';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.9 (앱 ' + v + ')';
+        if (v) ver = '6.10 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');

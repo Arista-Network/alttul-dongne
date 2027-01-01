@@ -31,7 +31,8 @@
     filtersShop: '업소 상세 필터', addressSearch: '외부 지도 검색', shopPins: '착한가격 지도', shopMatch: '착한가격 업소', menuFirst: '착한가격 업소', shopSelection: '착한가격 업소',
     energyFilter: '사용처 필터', android: '관심 혜택 알림', permissions: '알림 허용 방법', mainGps: '동네콕', newsOff: '동네콕', mainNoFeed: '동네콕', changedRegion: '지역 변경 확인', limits: '표시 한도 안내', compare: '선택한 업소 비교',
     /* V6.0 라우트 */
-    benefits: '혜택', locfound: '위치 확인', locate: '내 위치', v6shops: '착한가격', v6detail: '상세'
+    benefits: '혜택', locfound: '위치 확인', locate: '내 위치', v6shops: '착한가격', v6detail: '상세',
+    senior: '어르신 돌봄·지원'
   };
   var ROOT_OF = { home: 'home', benefits: 'benefits', fav: 'fav' };
   var BENEFIT_ROUTES = ['benefits', 'event', 'lesson', 'benefit', 'bizdetail', 'manualdetail', 'manualDetail', 'rentdetail', 'energydetail', 'detail', 'place', 'cultureDetail', 'sportsDetail', 'care', 'culture', 'sports', 'energy', 'rental', 'facilities', 'spaces'];
@@ -382,6 +383,8 @@
   function render(opts) {
     opts = opts || {};
     var token = ++gen;
+    /* v6-10: 홈 지도 크게 보기가 열려 있으면 화면을 바꿀 때 먼저 닫아 스크롤 잠금을 푼다 */
+    if (NK.v610 && NK.v610.closeExpanded) { try { NK.v610.closeExpanded(); } catch (e) {} }
     if (mapHandle) { try { mapHandle.destroy(); } catch (e) {} mapHandle = null; }
     var entry = current();
     /* v6.1: 첫 진입 중 홈(전국 66,453곳)이 열리는 경로를 막는 마지막 안전망 — 홈 대신 #start 로 되돌린다 */
@@ -466,6 +469,13 @@
     try { history.pushState(snap, '', hashFor(current())); } catch (e) {}
   }
   function onGuardPop() {
+    /* v6-10: 홈 지도 크게 보기가 열려 있으면 뒤로가기는 그것만 닫는다 */
+    if (NK.v610 && NK.v610.expanded && NK.v610.expanded()) {
+      try { NK.v610.closeExpanded(); } catch (e) {}
+      lastBackAt = 0;
+      armGuardForce();
+      return;
+    }
     if (suppressGuardPop) {
       suppressGuardPop = false;
       var s0 = snapshot(); s0.idx = 1;
@@ -547,6 +557,11 @@
   /* ── popstate ── */
   window.addEventListener('popstate', function (e) {
     var s = e.state;
+    /* v6-10: 지도 크게 보기가 열린 채 화면 기록이 바뀌면(다른 화면으로 복귀) 먼저 닫는다.
+       가드 상태로 돌아온 경우(s.nk 없음)는 아래 onGuardPop 이 닫고 가드를 다시 세운다. */
+    if (s && s.nk === 1 && NK.v610 && NK.v610.expanded && NK.v610.expanded()) {
+      try { NK.v610.closeExpanded(); } catch (err) {}
+    }
     /* v6.6: 지금 화면을 떠나기 전에 스크롤·UI 상태를 메모리 캐시에 남긴다(하드웨어 뒤로가기는 replaceState 기회가 없다) */
     var leaving = current();
     if (leaving) { leaving.scrollY = Math.max(0, Math.round(window.scrollY || 0)); liveSave(leaving); }

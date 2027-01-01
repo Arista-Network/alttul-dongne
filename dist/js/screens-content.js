@@ -86,8 +86,7 @@
     var root = h('div');
     var mapHost = h('div'); root.appendChild(mapHost);
     var list = h('div', { class: 'rows' }); root.appendChild(list);
-    var btnRow = h('div', { class: 'btn-row' }); root.appendChild(btnRow);
-    btnRow.appendChild(mkBtn('목록으로', 'btn-outline', function () { ctx.navigate('festival'); }));
+    /* v6-10: 상단 < 뒤로가기와 중복되던 하단 '목록으로' 버튼은 없앴다(빈 화면·실패 상태의 액션 버튼은 유지) */
     return data.scoped('events', {}).then(function (res) {
       var items = res.items;
       var withCoords = items.filter(function (it) { return U.validCoords(it.lat, it.lng); }).slice(0, 80);
