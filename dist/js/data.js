@@ -5,7 +5,7 @@
   var cache = new Map();
   var GOV24_FILES = { '서울': 'seoul', '부산': 'busan', '대구': 'daegu', '인천': 'incheon', '대전': 'daejeon', '울산': 'ulsan', '세종': 'sejong', '경기': 'gyeonggi', '강원': 'gangwon', '충북': 'chungbuk', '충남': 'chungnam', '전북': 'jeonbuk', '전남': 'jeonnamgwangju', '광주': 'jeonnamgwangju', '경북': 'gyeongbuk', '경남': 'gyeongnam', '제주': 'jeju' };
   var LABELS = { parking: '주차장', toilets: '화장실', shops: '착한가격', facilities: '공공시설', rental: '물품 대여', energy: '에너지바우처', spaces: '공간 대관', classes: '강좌·체험', events: '행사', gov24: '지원사업', business: '사업자 지원', training: '직업 훈련', gas: '주유소' };
-  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json', gas: 'data/gas-stations.json' };
+  var FILE = { parking: 'data/parking.json', toilets: 'data/toilets.json?v=20270101', shops: 'goodprice/data/shops.json', facilities: 'public-facilities/data/facilities.json', events: 'local-events/data/events.json', classes: 'data/classes.json', energy: 'energy-directory.json', rental: 'rental-items.json', training: 'training-openings.json', business: 'business-openings.json', support: 'support.json', centroids: 'place-centroids.json', gas: 'data/gas-stations.json' };
   var PROVINCE_ALIASES = {
     '서울': ['서울', '서울특별시'], '부산': ['부산', '부산광역시'], '대구': ['대구', '대구광역시'], '인천': ['인천', '인천광역시'],
     '광주': ['광주', '광주광역시', '전남광주통합특별시'], '대전': ['대전', '대전광역시'], '울산': ['울산', '울산광역시'], '세종': ['세종', '세종특별자치시'],
@@ -24,7 +24,9 @@
   var GAS_PROVINCE = { '서울': '서울', '서울특별시': '서울', '부산': '부산', '부산광역시': '부산', '대구': '대구', '대구광역시': '대구', '인천': '인천', '인천광역시': '인천', '광주': '광주', '광주광역시': '광주', '대전': '대전', '대전광역시': '대전', '울산': '울산', '울산광역시': '울산', '세종': '세종', '세종시': '세종', '세종특별자치시': '세종', '경기': '경기', '경기도': '경기', '강원': '강원', '강원도': '강원', '강원특별자치도': '강원', '충북': '충북', '충청북도': '충북', '충남': '충남', '충청남도': '충남', '전북': '전북', '전라북도': '전북', '전북특별자치도': '전북', '전남': '전남', '전라남도': '전남', '전남광주': '전남', '전남광주통합특별시': '전남', '경북': '경북', '경상북도': '경북', '경남': '경남', '경상남도': '경남', '제주': '제주', '제주특별자치도': '제주' };
 
   function fetchJSON(url) {
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+    /* v6.7: 데이터 JSON 은 항상 조건부 재검증(ETag/Last-Modified → 304)을 강제해
+       안드로이드 WebView·브라우저 캐시에 옛 파일이 남지 않게 한다. */
+    return fetch(url, { cache: 'no-cache', headers: { Accept: 'application/json' } }).then(function (res) {
       if (!res.ok) throw new Error('데이터를 불러오지 못했어요 (' + res.status + ')');
       return res.json();
     });
