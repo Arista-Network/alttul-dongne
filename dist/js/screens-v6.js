@@ -631,13 +631,17 @@
     { key: 'culture', label: '문화누리', icon: 'star', tint: 't-pink', desc: '공연·도서·여행' },
     { key: 'sports', label: '스포츠강좌', icon: 'check2', tint: 't-sky', desc: '취약 청소년 수강료' },
     { key: 'childcare', label: '아이돌봄', icon: 'homeheart', tint: 't-orange', desc: '방문 돌봄 서비스' },
+    /* v6.11: 어르신 돌봄 — 지원금(gov24)에서 어르신 사업만 골라 보는 전용 화면(#senior)으로 간다 */
+    { key: 'senior', label: '어르신 돌봄', icon: 'senior', tint: 't-brand', desc: '노인 돌봄·요양·일자리' },
     { key: 'training', label: '직업훈련', icon: 'type', tint: 't-violet', desc: '내일배움카드 훈련' },
     { key: 'manual', label: '제도 매뉴얼', icon: 'list', tint: 't-slate', desc: '주요 제도 5개 요약' },
     { key: 'business', label: '사업자 지원', icon: 'tag', tint: 't-lime', desc: '중소기업 지원 공고' }
   ];
   /* v6.2: 소문(SOMUN) 스타일 네모 타일 그리드 — 마감 임박은 상단 강조 배너, 나머지 12개는 4열×3행 */
   /* v6.3: 12개 중분류를 2열×6행 가로 카드(아이콘 그대로 + 제목 + 1줄 설명)로 바꾸고, 안쪽 화면에 요약·포털 길잡이 추가 */
-  var BENEFIT_TILE_ORDER = ['events', 'classes', 'gov24', 'facilities', 'rental', 'energy', 'culture', 'sports', 'childcare', 'training', 'manual', 'business'];
+  /* v6.11: '어르신 돌봄'(senior)은 배너 바로 아래 전용 넓은 카드 1행, 나머지 12개는 2열×6행 그대로 */
+  var BENEFIT_TILE_ORDER = ['senior', 'events', 'classes', 'gov24', 'facilities', 'rental', 'energy', 'culture', 'sports', 'childcare', 'training', 'manual', 'business'];
+  var BENEFIT_WIDE_TILES = ['senior'];
   function benefitChip(key) { return BENEFIT_CHIPS.filter(function (c) { return c.key === key; })[0]; }
 
   /* ── v6.3: 혜택 카테고리 한눈에 요약(대상·혜택·사용법) ── */
@@ -989,18 +993,33 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
       icon('arrow', 'chev'));
     banner.addEventListener('click', function () { ctx.navigate('benefits', { sub: 'deadlines' }); });
     root.appendChild(banner);
-    /* 12개 중분류 → v6.3 2열×6행 가로 카드(기존 SVG 아이콘·컬러 틴트 그대로 + 제목 + 1줄 설명) */
+    /* 12개 중분류 → v6.3 2열×6행 가로 카드(기존 SVG 아이콘·컬러 틴트 그대로 + 제목 + 1줄 설명)
+       v6.11: '어르신 돌봄'은 그리드 위 전용 넓은 카드 1행으로 빼서 빈칸 없이 12개가 2열×6행에 딱 맞는다 */
     var grid = h('div', { class: 'v63-card-grid', role: 'group', 'aria-label': '혜택 분류' });
-    BENEFIT_TILE_ORDER.forEach(function (key) {
-      var c = benefitChip(key);
-      if (!c) return;
-      var b = h('button', { type: 'button', class: 'v62-tile v63-card ' + c.tint },
+    var wideHosts = {};
+    function tileButton(c, wide) {
+      var b = h('button', { type: 'button', class: 'v62-tile v63-card ' + c.tint + (wide ? ' v611-wide' : '') },
         h('span', { class: 'v62-tile-ic' }, icon(c.icon)),
         h('span', { class: 'v63-tile-body' },
           h('span', { class: 'v62-tile-label v63-tile-label', text: c.label }),
-          h('span', { class: 'v63-tile-desc', text: c.desc || '' })));
-      b.addEventListener('click', function () { ctx.navigate('benefits', { sub: c.key }); });
-      grid.appendChild(b);
+          h('span', { class: 'v63-tile-desc', text: c.desc || '' })),
+        wide ? icon('arrow', 'chev') : null);
+      b.addEventListener('click', function () {
+        if (c.key === 'senior') { ctx.navigate('senior', {}); return; }
+        ctx.navigate('benefits', { sub: c.key });
+      });
+      return b;
+    }
+    BENEFIT_TILE_ORDER.forEach(function (key) {
+      var c = benefitChip(key);
+      if (!c) return;
+      if (BENEFIT_WIDE_TILES.indexOf(key) > -1) {
+        var host = wideHosts[key] = h('div', { class: 'v611-wide-row' });
+        host.appendChild(tileButton(c, true));
+        root.appendChild(host);
+        return;
+      }
+      grid.appendChild(tileButton(c, false));
     });
     root.appendChild(grid);
     return root;
@@ -1019,6 +1038,8 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
     BENEFIT_CHIPS.forEach(function (c) {
       var b = h('button', { type: 'button', text: c.label, attrs: { 'aria-pressed': String(sub === c.key) } });
       b.addEventListener('click', function () {
+        /* v6.11: '어르신 돌봄'은 혜택 하위 목록이 아니라 전용 화면(#senior)으로 */
+        if (c.key === 'senior') { ctx.navigate('senior', {}); return; }
         if (sub === c.key) return;
         benefitChipScroll.x = chips.scrollLeft;
         ctx.saveUI({ chipScroll: chips.scrollLeft });
@@ -1180,6 +1201,8 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
     /* 옛 딥링크(#gov 등)는 라벨('지원금')로, 새 링크는 키('gov24')로 들어올 수 있어 둘 다 받는다 */
     var subHit = BENEFIT_CHIPS.filter(function (c) { return c.key === p.sub || c.label === p.sub; })[0];
     if (!subHit) return benefitTilesView(ctx);
+    /* v6.11: #benefits?sub=senior 로 들어와도 어르신 돌봄 전용 화면을 그린다 */
+    if (subHit.key === 'senior') return seniorView(ctx);
     return benefitsSubView(ctx, subHit);
   }
   S.benefits = function (ctx) { return benefitsView(ctx); };
@@ -1193,7 +1216,7 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
     var r = it.raw || {};
     return SENIOR_RE.test([it.name, r.summary, r.target].filter(Boolean).join(' '));
   }
-  S.senior = function (ctx) {
+  function seniorView(ctx) {
     ctx.chrome({ title: '어르신 돌봄·지원', back: true, showRegion: false });
     var root = h('div', { class: 'v6-benefits v610-senior' });
     root.appendChild(ui.guide('어르신(노인)을 위한 돌봄·요양·치매·일자리·복지 사업을 모았어요. 사업명·요약·지원대상에 노인·어르신·장기요양·치매·경로당·노인일자리·노인맞춤돌봄이 들어간 사업이 대상이에요.'));
@@ -1243,7 +1266,8 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
       if (ctx.isCurrent()) list.replaceChildren(pageState('warning', '불러오지 못했어요', '연결을 확인하고 다시 시도해 주세요.', [{ label: '다시 시도', primary: true, onClick: function () { app.refresh(); } }]));
       return root;
     });
-  };
+  }
+  S.senior = function (ctx) { return seniorView(ctx); };
 
   /* ══════════ 탭 3: 관심 ══════════ */
   function favKindLabel(f) {
@@ -1976,7 +2000,7 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.10', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.11', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1984,11 +2008,11 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
   };
 
   S.about = function (ctx) {
-    var ver = '6.10';
+    var ver = '6.11';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.10 (앱 ' + v + ')';
+        if (v) ver = '6.11 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');

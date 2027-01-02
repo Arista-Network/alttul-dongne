@@ -35,7 +35,7 @@
     senior: '어르신 돌봄·지원'
   };
   var ROOT_OF = { home: 'home', benefits: 'benefits', fav: 'fav' };
-  var BENEFIT_ROUTES = ['benefits', 'event', 'lesson', 'benefit', 'bizdetail', 'manualdetail', 'manualDetail', 'rentdetail', 'energydetail', 'detail', 'place', 'cultureDetail', 'sportsDetail', 'care', 'culture', 'sports', 'energy', 'rental', 'facilities', 'spaces'];
+  var BENEFIT_ROUTES = ['benefits', 'senior', 'event', 'lesson', 'benefit', 'bizdetail', 'manualdetail', 'manualDetail', 'rentdetail', 'energydetail', 'detail', 'place', 'cultureDetail', 'sportsDetail', 'care', 'culture', 'sports', 'energy', 'rental', 'facilities', 'spaces'];
   /* v6.2: 지역을 고른 뒤에 온보딩 화면으로 뒤로가기가 돌아가지 않도록 막을 라우트 */
   var ONBOARD_ROUTES = { start: 1, region: 1, regions: 1, district: 1, seoul: 1, incheon: 1 };
   var state = app.state = { tab: 'home', stacks: { home: [], benefits: [], fav: [] }, sheet: null, pendingSheet: null };

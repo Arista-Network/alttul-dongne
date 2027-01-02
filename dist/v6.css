@@ -214,6 +214,19 @@ html[data-font="large"] .v63-tile-desc,
 html[data-font="huge"] .v63-tile-desc { white-space: normal; overflow: visible; text-overflow: clip; word-break: keep-all; }
 html[data-font="huge"] .v63-card-grid { grid-template-columns: 1fr; }
 
+/* ══════════ v6.11 ══════════ */
+/* ── 혜택 탭 '어르신 돌봄' — 배너 아래 전용 넓은 카드 1행(나머지 12개는 그대로 2열×6행) ── */
+.v611-wide-row { display: block; }
+.v62-tile.v63-card.v611-wide { width: 100%; min-height: 64px; padding: 10px 12px; gap: 10px; }
+.v62-tile.v63-card.v611-wide .v62-tile-ic { width: 36px; height: 36px; }
+.v62-tile.v63-card.v611-wide .v62-tile-label { font-size: .95rem; }
+.v62-tile.v63-card.v611-wide .v63-tile-desc { font-size: .74rem; }
+.v62-tile.v63-card.v611-wide .chev { flex: none; width: 18px; height: 18px; color: var(--sub); }
+.v62-tile.t-brand .v62-tile-ic { color: var(--primary); }
+html[data-night="1"] .v63-card.t-brand .v62-tile-ic { color: #7fe0a8; }
+html[data-font="large"] .v62-tile.v63-card.v611-wide .v62-tile-label,
+html[data-font="huge"] .v62-tile.v63-card.v611-wide .v62-tile-label { white-space: normal; overflow: visible; text-overflow: clip; }
+
 /* ── 혜택 카테고리 한눈에 요약 박스 ── */
 .v63-summary { margin: 2px 0 8px; padding: 12px 14px; border-radius: 16px; background: var(--soft-2); border: 1px solid var(--border); border-left: 4px solid var(--primary); display: grid; gap: 8px; }
 .v63-summary-title { margin: 0; font-size: .95rem; font-weight: 850; line-height: 1.35; letter-spacing: -.02em; color: var(--ink); word-break: keep-all; }
