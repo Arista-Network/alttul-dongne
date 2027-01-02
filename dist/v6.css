@@ -417,3 +417,30 @@ html[data-font="huge"] .btn-grid { grid-template-columns: 1fr 1fr; }
 .v610-senior { gap: 8px; }
 .v610-senior-region .row { min-height: 56px; }
 .v610-senior .v6-sub-title { margin: 8px 2px 0; }
+
+/* ══════════ v6-13 ══════════ */
+/* ── 지원금 분야 6개 묶음 필터: 내 조건 카드 바로 아래 '지원금 분야' 라벨 + 2줄×3칸 균일 그리드 (시안 mock-v613-6chips) ── */
+.v613-gov-group { display: grid; gap: 7px; margin: 12px 0 6px; min-width: 0; }
+.v613-gov-group-label { margin: 0; padding: 0 2px; font-size: .9rem; font-weight: 800; line-height: 1.25; letter-spacing: -.03em; color: var(--sub); }
+.v613-gov-group-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.v613-gov-chip { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: 12px; border: 1px solid transparent; background: var(--soft-2); color: var(--ink); font-size: .86rem; font-weight: 700; line-height: 1.2; letter-spacing: -.04em; text-align: center; white-space: normal; }
+.v613-gov-chip-seg { white-space: nowrap; }
+.v613-gov-chip:active { filter: brightness(.96); }
+.v613-gov-chip[aria-pressed="true"] { background: linear-gradient(180deg, #0a8547 0%, #056338 100%); border-color: transparent; color: #fff; font-weight: 850; box-shadow: 0 3px 8px rgba(0, 119, 59, .24); }
+html[data-night="1"] .v613-gov-chip[aria-pressed="true"] { background: linear-gradient(180deg, #0c8f4e 0%, #066a3b 100%); color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .38); }
+/* 좁은 폭(≤380px)·큰 글자에서도 3열 구도 유지 — 칩 글자만 살짝 줄이고 '·' 경계에서 줄바꿈 허용(잘림 0) */
+@media (max-width: 380px) {
+  .v613-gov-group-grid { gap: 7px; }
+  .v613-gov-chip { padding: 4px 4px; font-size: .8rem; }
+}
+@media (max-width: 359px) {
+  .v613-gov-group-grid { gap: 6px; }
+  .v613-gov-chip { padding: 4px 2px; font-size: .78rem; letter-spacing: -.05em; }
+  .v613-gov-group-label { font-size: .86rem; }
+}
+html[data-font="large"] .v613-gov-chip { font-size: .8rem; padding: 4px 4px; }
+html[data-font="huge"] .v613-gov-chip { font-size: .78rem; padding: 4px 3px; }
+@media (max-width: 380px) {
+  html[data-font="large"] .v613-gov-chip { font-size: .74rem; padding: 4px 3px; }
+  html[data-font="huge"] .v613-gov-chip { font-size: .7rem; padding: 4px 2px; letter-spacing: -.05em; }
+}

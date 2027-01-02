@@ -643,6 +643,49 @@
   var BENEFIT_TILE_ORDER = ['events', 'classes', 'gov24', 'facilities', 'rental', 'energy', 'culture', 'sports', 'childcare', 'senior', 'training', 'manual', 'business'];
   function benefitChip(key) { return BENEFIT_CHIPS.filter(function (c) { return c.key === key; })[0]; }
 
+  /* ══════════ v6-13: 지원금(gov24) 6개 묶음 분야 필터 + 마감됨 뒤로 정렬 ══════════
+     gov24-benefits*.json 의 raw.field 10개 값(임신·출산, 보육·교육, 보건·의료, 보호·돌봄, 주거·자립, 생활안정,
+     고용·창업, 문화·환경, 행정·안전, 농림축산어업)을 빠짐없이 5묶음에 매핑하고, 그 밖의 새 분야는 'etc'로 안전하게 포함한다. */
+  var GOV24_GROUPS = [
+    { key: 'all', label: '전체', fields: [] },
+    { key: 'family', label: '출산·육아', fields: ['임신·출산', '보육·교육'] },
+    { key: 'care', label: '돌봄·의료', fields: ['보건·의료', '보호·돌봄'] },
+    { key: 'living', label: '주거·생활', fields: ['주거·자립', '생활안정'] },
+    { key: 'work', label: '일자리·창업', fields: ['고용·창업'] },
+    { key: 'etc', label: '문화·안전·농어업', fields: ['문화·환경', '행정·안전', '농림축산어업'] }
+  ];
+  var GOV24_FIELD_GROUP = {};
+  /* 선택한 분야를 화면 안에서 기억한다 — '내 조건에 맞는 혜택만' 토글이 화면을 다시 그려도 유지. 다른 분류로 나가면 초기화. */
+  var GOV24_GROUP_MEMO = { key: 'all' };
+  GOV24_GROUPS.forEach(function (g) { (g.fields || []).forEach(function (f) { GOV24_FIELD_GROUP[f] = g.key; }); });
+  function gov24GroupOf(it) {
+    var f = String(((it && it.raw) || {}).field || '').trim();
+    return GOV24_FIELD_GROUP[f] || 'etc';
+  }
+  /* 칩 라벨은 '·' 경계에서만 줄바꿈되게 조각낸다(textContent 는 원래 라벨 그대로) */
+  function gov24ChipLabel(label) {
+    var parts = String(label).split('·');
+    if (parts.length < 2) return [label];
+    return parts.map(function (p, i) { return h('span', { class: 'v613-gov-chip-seg', text: i < parts.length - 1 ? (p + '·') : p }); });
+  }
+  /* 기본 정렬: 마감 임박·진행 중(0) → 상시·기간 안내(1) → 마감됨(2).
+     같은 순위 안에서는 진행 중은 마감 임박순, 상시가 기간 안내보다 먼저. */
+  function gov24SortKey(it) {
+    var r = (it && it.raw) || {};
+    var d = U.dday(r.endDate);
+    if (r.status === 'close' || (d !== null && d < 0)) return { rank: 2, sub: 0, d: 0 };
+    if (r.status === 'open') return { rank: 0, sub: 0, d: d === null ? 99999 : d };
+    return { rank: 1, sub: r.status === 'always' ? 0 : 1, d: 0 };
+  }
+  function gov24Sorted(items) {
+    return items.map(function (it, i) { return { it: it, i: i, k: gov24SortKey(it) }; }).sort(function (a, b) {
+      if (a.k.rank !== b.k.rank) return a.k.rank - b.k.rank;
+      if (a.k.sub !== b.k.sub) return a.k.sub - b.k.sub;
+      if (a.k.d !== b.k.d) return a.k.d - b.k.d;
+      return a.i - b.i;
+    }).map(function (x) { return x.it; });
+  }
+
   /* ── v6.3: 혜택 카테고리 한눈에 요약(대상·혜택·사용법) ── */
   var V63_NOTE = '금액·기준은 연도와 지자체에 따라 달라질 수 있어요. 신청 전 공식 안내를 확인하세요.';
   var V63_SUMMARY = {
@@ -982,6 +1025,8 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
   /* ── 혜택 탭 루트: 소문 앱 스타일 네모 타일 그리드 ── */
   function benefitTilesView(ctx) {
     ctx.chrome({ title: '혜택', back: false });
+    /* v6-13: 혜택 루트로 나오면 지원금 분야 선택을 기본('전체')으로 되둔다 */
+    GOV24_GROUP_MEMO.key = 'all';
     var root = h('div', { class: 'v6-benefits v62-benefits-home' });
     root.appendChild(h('p', { class: 'note v62-benefit-region', text: store.regionLabel() + ' 기준 · 보고 싶은 혜택을 골라 주세요' }));
     /* 마감 임박 강조 배너 타일 */
@@ -1021,6 +1066,7 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
     var p = ctx.params || {};
     var district = store.district || '';
     var st = ctx.ui();
+    if (sub !== 'gov24') GOV24_GROUP_MEMO.key = 'all';
     ctx.chrome({ title: subHit.label, back: true, showRegion: false });
     var root = h('div', { class: 'v6-benefits v62-benefits-sub' });
 
@@ -1084,6 +1130,10 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
     var payload = { sub: sub, mine: p.mine === '1' };
     var cond = store.readConditions();
     var hasCond = Boolean(cond.band || cond.tags.length);
+    /* v6-13: 지원금 6개 묶음 분야 필터 — 내 조건 카드 바로 아래 2줄×3칸, 제자리 필터(팝업·재렌더 없음) */
+    var govGroup = 'all';
+    var govRefresh = null;
+    var groupBtns = {};
     if (sub === 'gov24') {
       var sum = store.conditionSummary();
       var rowCond = h('button', { type: 'button', class: 'v6-cond-bar' },
@@ -1092,6 +1142,27 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
         h('span', { class: 'v6-cond-edit', text: '수정' }));
       rowCond.addEventListener('click', function () { app.openSheet('v6conditions', { from: 'gov24' }); });
       condBar.appendChild(rowCond);
+      if (GOV24_GROUPS.some(function (g) { return g.key === st.govCat; })) GOV24_GROUP_MEMO.key = st.govCat;
+      govGroup = GOV24_GROUP_MEMO.key;
+      try { ctx.saveUI({ govCat: govGroup }); } catch (e) {}
+      var groupBox = h('div', { class: 'v613-gov-group' },
+        h('p', { class: 'v613-gov-group-label', text: '지원금 분야' }));
+      var groupGrid = h('div', { class: 'v613-gov-group-grid', role: 'group', 'aria-label': '지원금 분야' });
+      GOV24_GROUPS.forEach(function (g) {
+        var gb = h('button', { type: 'button', class: 'v613-gov-chip', attrs: { 'aria-pressed': String(g.key === govGroup) } }, gov24ChipLabel(g.label));
+        gb.addEventListener('click', function () {
+          if (govGroup === g.key) return;
+          govGroup = g.key;
+          GOV24_GROUP_MEMO.key = govGroup;
+          for (var k in groupBtns) groupBtns[k].setAttribute('aria-pressed', String(k === govGroup));
+          try { ctx.saveUI({ govCat: govGroup }); } catch (e) {}
+          if (govRefresh) govRefresh();
+        });
+        groupBtns[g.key] = gb;
+        groupGrid.appendChild(gb);
+      });
+      groupBox.appendChild(groupGrid);
+      condBar.appendChild(groupBox);
       if (hasCond) {
         var mChip = h('button', { type: 'button', class: 'chip-toggle' + (payload.mine ? ' on' : ''), text: payload.mine ? '✓ 내 조건에 맞는 혜택만' : '내 조건에 맞는 혜택만', attrs: { 'aria-pressed': String(payload.mine) } });
         mChip.addEventListener('click', function () {
@@ -1135,16 +1206,29 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
           var alertApi = NK.alerts && NK.alerts.conditionMatch;
           items = items.filter(function (it) { return alertApi ? alertApi(it, c) : true; });
         }
-        items.sort(function (a, b) { var da = U.dday(a.raw.endDate), db = U.dday(b.raw.endDate); return (da === null ? 9999 : da) - (db === null ? 9999 : db); });
+        /* v6-13: 마감 임박·진행 중 → 상시 → 마감됨 순으로 정렬해 맨 위에 '마감됨'이 오지 않게 */
+        items = gov24Sorted(items);
         localNote(condBar, dataRes.res);
         if (!items.length) {
           list.appendChild(pageState('tag', payload.mine ? '내 조건에 맞는 혜택이 없어요' : '표시할 혜택이 없어요', payload.mine ? '조건을 바꾸거나 전체 혜택을 다시 확인해 보세요.' : '이 지역에 등록된 지원금 정보가 아직 없어요.', payload.mine ? [{ label: '전체 혜택 보기', primary: true, onClick: function () { ctx.replace('benefits', { sub: 'gov24' }); } }, { label: '내 조건 수정', onClick: function () { app.openSheet('v6conditions', { from: 'gov24' }); } }] : []));
           return root;
         }
-        status.textContent = store.regionLabel() + ' · ' + items.length + '건' + (payload.mine ? ' · 내 조건 기준' : '');
-        pagerList(list, items, function (it) {
+        var govRow = function (it) {
           return ui.row({ icon: 'tag', title: it.name, sub: [data.gov24Deadline(it.raw), it.raw.org].filter(Boolean).join(' · '), onClick: function () { ctx.navigate('benefit', { cat: 'gov24', id: it.id }); } });
-        }, { initial: 10, step: 20, limit: 80, unit: '건', moreNote: '상위 80건만 보여 드려요. 통합검색에서 사업명으로 찾아보세요.' }, ctx, 'pgList');
+        };
+        /* 제자리 갱신: 선택한 분야로 거른 목록·건수만 다시 칠한다(화면 재렌더·팝업 없음). 내 조건 필터와 AND. */
+        govRefresh = function () {
+          var listItems = govGroup === 'all' ? items : items.filter(function (it) { return gov24GroupOf(it) === govGroup; });
+          list.replaceChildren();
+          status.textContent = store.regionLabel() + ' · ' + listItems.length + '건' + (payload.mine ? ' · 내 조건 기준' : '');
+          if (!listItems.length) {
+            var g = GOV24_GROUPS.filter(function (x) { return x.key === govGroup; })[0];
+            list.appendChild(pageState('tag', (g ? g.label : '') + ' 분야의 지원금이 없어요', '다른 분야를 골라 보거나 전체 지원금을 확인해 보세요.', [{ label: '전체 지원금 보기', primary: true, onClick: function () { if (groupBtns.all) groupBtns.all.click(); } }]));
+            return;
+          }
+          pagerList(list, listItems, govRow, { initial: 10, step: 20, limit: 80, unit: '건', moreNote: '상위 80건만 보여 드려요. 통합검색에서 사업명으로 찾아보세요.' }, ctx, govGroup === 'all' ? 'pgList' : 'pgList:' + govGroup);
+        };
+        govRefresh();
         return root;
       }
 
@@ -1991,7 +2075,7 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
 
     root.appendChild(h('h3', { class: 'sec-title', text: '정보' }));
     var rows4 = h('div', { class: 'rows' });
-    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.12', onClick: function () { ctx.navigate('about'); } }));
+    rows4.appendChild(ui.row({ icon: 'more', title: '앱 정보', sub: '버전 6.13', onClick: function () { ctx.navigate('about'); } }));
     rows4.appendChild(ui.row({ icon: 'list', title: '개인정보 처리방침', onClick: function () { ctx.navigate('privacy'); } }));
     root.appendChild(rows4);
     root.appendChild(h('p', { class: 'note', text: '알림 설정은 이 기기와 브라우저에만 적용돼요.' }));
@@ -1999,11 +2083,11 @@ var SPORTS_SGG = { "강원 강릉시":"51150", "강원 고성군":"51820", "강�
   };
 
   S.about = function (ctx) {
-    var ver = '6.12';
+    var ver = '6.13';
     try {
       if (window.GonggongmoaBridge && typeof window.GonggongmoaBridge.appVersion === 'function') {
         var v = window.GonggongmoaBridge.appVersion();
-        if (v) ver = '6.12 (앱 ' + v + ')';
+        if (v) ver = '6.13 (앱 ' + v + ')';
       }
     } catch (e) {}
     var root = h('div');
